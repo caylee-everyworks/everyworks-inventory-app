@@ -122,11 +122,11 @@
         <label><input type="radio" name="ceiling" value="below"><span>Below false ceiling</span></label>
       </div>
     </div>
-    <div id="cabinetWrap" class="hidden">
-      <label>Inside a cabinet</label>
+    <div id="installWrap" class="hidden">
+      <label>Installation type</label>
       <div class="seg">
-        <label><input type="radio" name="cabinet" value="yes"><span>Yes</span></label>
-        <label><input type="radio" name="cabinet" value="no"><span>No</span></label>
+        <label><input type="radio" name="installation" value="replacement"><span>Replacement</span></label>
+        <label><input type="radio" name="installation" value="new"><span>New installation</span></label>
       </div>
     </div>
     <div id="existingWrap" class="hidden">
@@ -290,7 +290,7 @@ const state = { models: [], services: [], stock: null, slots: null, selected: nu
 const modelObj = () => state.models.find((m) => m.id === $('model').value) || null;
 const stockFrom = () => document.querySelector('input[name=stockFrom]:checked')?.value || '';
 const ceiling = () => document.querySelector('input[name=ceiling]:checked')?.value || '';
-const cabinet = () => document.querySelector('input[name=cabinet]:checked')?.value || '';
+const installation = () => document.querySelector('input[name=installation]:checked')?.value || '';
 const existing = () => document.querySelector('input[name=existing]:checked')?.value || '';
 function todayIso() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 
@@ -303,43 +303,41 @@ async function loadOptions() {
   $('model').innerHTML = '<option value="">Select a model…</option>' + Object.keys(groups).sort().map((g) =>
     '<optgroup label="' + esc(g) + '">' + groups[g].map((m) => '<option value="' + esc(m.id) + '">' + esc(m.model) + '</option>').join('') + '</optgroup>').join('');
 }
-// Mirrors resolveService in _heater_sales_api.js: some types (e.g. "Storage
-// Heater < 40L, below false ceiling") are split by inside / not inside cabinet.
-const normJt = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
-function cabinetApplies() {
-  const m = modelObj();
-  if (!m || m.kind !== 'storage' || !ceiling()) return false;
-  const base = normJt(m.type + ', ' + ceiling() + ' false ceiling');
-  return state.services.some((s) => normJt(s.job_type).startsWith(base + ', ') && normJt(s.job_type).includes('cabinet'));
+// Mirrors resolveService in _heater_sales_api.js (rules 2026-12-04):
+//   instant -> "Instant Heater : Replacement | New Installation"
+//   multipoint / storage -> "<type>, above|below false ceiling"
+//   storage < 40L -> + ", old heater < 40L | > 40L" (when Airtable splits it)
+// " : " and ", " are treated the same.
+const normJt = (s) => String(s ?? '').toLowerCase().replace(/\s*[:,]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+const usesCeiling = (m) => !!m && (m.kind === 'storage' || m.kind === 'multipoint');
+const needsLp = (m) => !!m && m.kind === 'storage';
+function ceilingBase() { const m = modelObj(); return usesCeiling(m) && ceiling() ? normJt(m.type + ', ' + ceiling() + ' false ceiling') : null; }
+function existingApplies() {
+  const m = modelObj(); const base = ceilingBase();
+  return !!(m && base) && m.kind === 'storage' && state.services.some((s) => normJt(s.job_type).startsWith(base + ', old heater'));
 }
 function selectedService() {
   const m = modelObj(); if (!m) return null;
-  let want = m.kind === 'instant' ? 'instant heater' : (m.kind === 'storage' && ceiling() ? normJt(m.type + ', ' + ceiling() + ' false ceiling') : null);
-  if (want && cabinetApplies()) {
-    if (!cabinet()) return null;
-    want += cabinet() === 'yes' ? ', inside cabinet' : ', not inside cabinet';
+  let want = null;
+  if (m.kind === 'instant') want = installation() ? 'instant heater, ' + (installation() === 'replacement' ? 'replacement' : 'new installation') : null;
+  else if (usesCeiling(m)) {
+    want = ceilingBase();
+    if (want && existingApplies()) want = existing() ? want + (existing() === 'gt40' ? ', old heater > 40l' : ', old heater < 40l') : null;
   }
   return want ? state.services.find((s) => normJt(s.job_type) === want) || null : null;
 }
-// < 40L storage installs (above false ceiling, or below and not inside a
-// cabinet) also ask the existing heater's capacity (mirrors
-// asksExistingCapacity in the API): >40L adds one staff.
-function existingApplies() {
-  const m = modelObj(); const svc = selectedService();
-  return !!(m && svc) && m.kind === 'storage' && normJt(m.type).includes('< 40l') && !normJt(svc.job_type).endsWith(', inside cabinet');
-}
-function effectivePax() { const svc = selectedService(); return svc ? svc.pax + (existingApplies() && existing() === 'gt40' ? 1 : 0) : 0; }
+// Headcount comes straight from the Airtable row (old heater size included).
+function effectivePax() { const svc = selectedService(); return svc ? svc.pax : 0; }
 function refreshV1() {
   const m = modelObj();
-  $('ceilingWrap').classList.toggle('hidden', !(m && m.kind === 'storage'));
-  const needCab = cabinetApplies();
-  $('cabinetWrap').classList.toggle('hidden', !needCab);
+  $('ceilingWrap').classList.toggle('hidden', !usesCeiling(m));
+  $('installWrap').classList.toggle('hidden', !(m && m.kind === 'instant'));
   const svc = selectedService();
   const needExisting = existingApplies();
   $('existingWrap').classList.toggle('hidden', !needExisting);
   const pax = effectivePax();
   const hrs = svc ? Math.round(svc.duration_minutes / 6) / 10 + ' h' : '';
-  $('modelType').textContent = m ? (m.type + (svc ? ' · ' + (isAdmin() ? pax + ' technician' + (pax > 1 ? 's' : '') + ' + licensed plumber · ' : '') + hrs : '')) : '';
+  $('modelType').textContent = m ? (m.type + (svc ? ' · ' + (isAdmin() ? pax + ' technician' + (pax > 1 ? 's' : '') + (needsLp(m) ? ' + licensed plumber' : '') + ' · ' : '') + hrs : '')) : '';
   // Delivery by options follow the model's Airtable "Delivery By" column;
   // nothing is clickable until a model is chosen.
   const allowed = m ? (m.delivery_by || ['retailer', 'everyworks']) : [];
@@ -357,10 +355,10 @@ function refreshV1() {
   const stockOk = isRetail ? !!$('deliveryDate').value : !!(state.stock && state.stock.model_id === $('model').value);
   const missing = [];
   if (!m) missing.push('heater model');
-  else if (m.kind === 'storage' && !ceiling()) missing.push('above / below false ceiling');
-  else if (needCab && !cabinet()) missing.push('inside a cabinet (yes / no)');
-  else if (!svc) missing.push('a configured service for this heater type (contact support)');
+  else if (m.kind === 'instant' && !installation()) missing.push('replacement / new installation');
+  else if (usesCeiling(m) && !ceiling()) missing.push('above / below false ceiling');
   else if (needExisting && !existing()) missing.push('existing heater capacity');
+  else if (!svc) missing.push('a configured service for this heater type (contact support)');
   if (!stockFrom()) missing.push('delivery by (Retailer / Everyworks)');
   if (isEw && m && !stockOk) missing.push('tap Check Stock');
   if (isRetail && !$('deliveryDate').value) missing.push('retailer delivery date');
@@ -368,11 +366,10 @@ function refreshV1() {
   $('nextHint').textContent = missing.length ? 'Still needed: ' + missing.join(', ') + '.' : '';
 }
 const clearExisting = () => document.querySelectorAll('input[name=existing]').forEach((r) => { r.checked = false; });
-const clearCabinet = () => { document.querySelectorAll('input[name=cabinet]').forEach((r) => { r.checked = false; }); clearExisting(); };
-$('model').addEventListener('change', () => { state.stock = null; $('stockNote').innerHTML = ''; document.querySelectorAll('input[name=ceiling]').forEach((r) => { r.checked = false; }); clearCabinet(); refreshV1(); });
-document.querySelectorAll('input[name=ceiling]').forEach((r) => r.addEventListener('change', () => { clearCabinet(); refreshV1(); }));
-document.querySelectorAll('input[name=cabinet]').forEach((r) => r.addEventListener('change', () => { clearExisting(); refreshV1(); }));
-document.querySelectorAll('input[name=existing], input[name=stockFrom]').forEach((r) => r.addEventListener('change', refreshV1));
+const clearHeaterAnswers = () => { document.querySelectorAll('input[name=ceiling], input[name=installation]').forEach((r) => { r.checked = false; }); clearExisting(); };
+$('model').addEventListener('change', () => { state.stock = null; $('stockNote').innerHTML = ''; clearHeaterAnswers(); refreshV1(); });
+document.querySelectorAll('input[name=ceiling]').forEach((r) => r.addEventListener('change', () => { clearExisting(); refreshV1(); }));
+document.querySelectorAll('input[name=existing], input[name=installation], input[name=stockFrom]').forEach((r) => r.addEventListener('change', refreshV1));
 $('deliveryDate').addEventListener('input', refreshV1);
 $('deliveryDate').min = todayIso();
 
@@ -389,7 +386,7 @@ $('stockBtn').addEventListener('click', async () => {
 });
 
 function requestBody() {
-  return { model_id: $('model').value, model: modelObj()?.model || '', ceiling: ceiling(), cabinet: cabinetApplies() ? cabinet() : '', existing_capacity: existingApplies() ? existing() : '', stock_from: stockFrom(), delivery_date: stockFrom() === 'retailer' ? $('deliveryDate').value : '' };
+  return { model_id: $('model').value, model: modelObj()?.model || '', ceiling: usesCeiling(modelObj()) ? ceiling() : '', installation: modelObj()?.kind === 'instant' ? installation() : '', existing_capacity: existingApplies() ? existing() : '', stock_from: stockFrom(), delivery_date: stockFrom() === 'retailer' ? $('deliveryDate').value : '' };
 }
 $('nextBtn').addEventListener('click', async () => {
   $('v1Err').textContent = ''; $('nextBtn').disabled = true; $('nextBtn').textContent = 'Finding slots…';
@@ -432,7 +429,7 @@ function renderSlots() {
     $('slotGrid').querySelectorAll('.slot').forEach((x) => x.classList.remove('selected'));
     el.classList.add('selected');
     state.selected = s;
-    $('slotDetail').textContent = isAdmin() ? 'Technicians: ' + s.technicians.join(', ') + ' · Licensed plumber: ' + s.lp_name + ' (' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end) + ')' : 'Selected ' + s.time_label + '.';
+    $('slotDetail').textContent = isAdmin() ? 'Technicians: ' + s.technicians.join(', ') + (s.lp_name ? ' · Licensed plumber: ' + s.lp_name + ' (' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end) + ')' : '') : 'Selected ' + s.time_label + '.';
     $('slotNextBtn').disabled = false;
   }));
 }
@@ -447,7 +444,7 @@ $('slotNextBtn').addEventListener('click', () => {
     ['Time', fmtTime(s.start) + ' – ' + fmtTime(s.end)],
     ...(isAdmin() ? [
       ['Technician(s)', s.technicians.join(', ')],
-      ['Licensed Plumber', s.lp_name + ' ' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end)],
+      ...(s.lp_name ? [['Licensed Plumber', s.lp_name + ' ' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end)]] : []),
     ] : []),
   ].map((r) => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('');
   $('custErr').textContent = '';
@@ -530,14 +527,14 @@ $('confirmBtn').addEventListener('click', async () => {
       return;
     }
     state.bookingDone = false;
-    const cab = (cabinetApplies() ? (cabinet() === 'yes' ? ', inside cabinet' : ', not inside cabinet') : '')
-      + (existingApplies() ? ', ' + ({ lt40: 'existing heater <40L', gt40: 'existing heater >40L', unsure: 'existing heater capacity not sure' }[existing()] ?? '') : '');
+    const oldHeater = existingApplies() ? ', ' + ({ lt40: 'existing heater <40L', gt40: 'existing heater >40L', unsure: 'existing heater capacity not sure' }[existing()] ?? '') : '';
     state.booking = {
       id: r.booking_id, ref: r.booking_ref, status: 'Pending', model: m.model, heater_type: m.type,
-      ceiling: m.kind === 'storage' ? (ceiling() === 'above' ? 'Above false ceiling' : 'Below false ceiling') + cab : 'N/A',
+      ceiling: m.kind === 'instant' ? (installation() === 'replacement' ? 'Replacement' : 'New installation')
+        : (usesCeiling(m) ? (ceiling() === 'above' ? 'Above false ceiling' : 'Below false ceiling') + oldHeater : 'N/A'),
       stock_from: stockFrom() === 'retailer' ? 'Retailer (delivery ' + $('deliveryDate').value + ')' : 'Everyworks',
       slot_start: s.start, slot_end: s.end,
-      ...(isAdmin() ? { pax: effectivePax() || svc?.pax, technicians: s.technicians.join(', '), lp_attend: s.lp_name + ' ' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end) } : {}),
+      ...(isAdmin() ? { pax: effectivePax() || svc?.pax, technicians: s.technicians.join(', '), lp_attend: s.lp_name ? s.lp_name + ' ' + fmtTime(s.lp_attend_start) + '–' + fmtTime(s.lp_attend_end) : 'Not required' } : {}),
       customer_name: customer.name, customer_phone: customer.phone, customer_address: customer.address, postcode: customer.postcode,
     };
     renderV3(true);
@@ -573,8 +570,7 @@ $('newBookingBtn').addEventListener('click', () => {
   ['custName', 'custAddress', 'custPostcode', 'custPhone', 'custEmail', 'deliveryDate'].forEach((id) => { $(id).value = ''; });
   delete $('custPostcode').dataset.touched;
   $('model').value = ''; state.stock = null; state.booking = null; state.selected = null; $('stockNote').innerHTML = '';
-  document.querySelectorAll('input[name=ceiling]').forEach((r) => { r.checked = false; });
-  clearCabinet();
+  clearHeaterAnswers();
   document.querySelectorAll('input[name=stockFrom]').forEach((r) => { r.checked = false; });
   refreshV1(); show('v1');
 });
