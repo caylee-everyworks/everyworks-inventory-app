@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PUB Drawing – Submission Sheet</title>
+<style>
+  :root { --blue:#1a73e8; --green:#188038; --red:#d93025; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#f1f3f4; color:#202124; }
+  header { background:#fff; border-bottom:1px solid #dadce0; padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  button, .file { padding:9px 14px; border-radius:8px; border:none; background:#e8eaed; font-weight:700; font-size:14px; cursor:pointer; }
+  button.blue { background:var(--blue); color:#fff; } button:disabled { opacity:.4; cursor:default; }
+  .file input { display:none; }
+  main { display:flex; gap:12px; padding:12px; align-items:flex-start; }
+  #side { width:300px; flex:0 0 300px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:#fff; border:1px solid #dadce0; border-radius:10px; padding:12px; font-size:14px; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  label { display:block; font-size:12px; color:#5f6368; margin-top:8px; }
+  input, select { width:100%; font-size:14px; padding:6px 8px; border:1px solid #dadce0; border-radius:6px; }
+  #issues li { margin:4px 0; } .ok { color:var(--green); font-weight:700; } .bad { color:var(--red); font-weight:700; }
+  #rooms .r { display:flex; align-items:center; gap:6px; margin:4px 0; } #rooms .r span { flex:1; }
+  #rooms button { padding:2px 8px; }
+  #view { flex:1; background:#fff; border:1px solid #dadce0; border-radius:10px; padding:8px; overflow:auto; }
+  #view svg { width:100%; height:auto; display:block; }
+  #empty { padding:60px; text-align:center; color:#5f6368; }
+  #gate { max-width:480px; margin:24px auto; display:none; }
+  #gate .shape { display:flex; gap:10px; margin-top:6px; }
+  #gate .shape button { flex:1; background:#fff; border:2px solid #dadce0; padding:10px 6px; font-size:14px; }
+  #gate .shape button.on { border-color:var(--blue); background:#e8f0fe; color:var(--blue); }
+  #gate .go { width:100%; margin-top:16px; padding:14px; font-size:16px; background:var(--green); color:#fff; }
+  #gate .go:disabled { background:#a8c7a9; }
+  @media (max-width:800px) { main { flex-direction:column; } #side { width:100%; flex:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>PUB submission sheet</h1>
+  <label class="file">📂 Import job file<input id="file" type="file" accept=".json,application/json"></label>
+  <button id="bSvg" class="blue" disabled>📐 SVG</button>
+  <button id="bPng" class="blue" disabled>🖼 PNG</button>
+  <button id="bPdf" class="blue" disabled>📄 PDF (A3)</button>
+  <span id="msg"></span>
+</header>
+<div id="gate" class="card">
+  <h2>Before you start · Job <span id="gNo"></span></h2>
+  <div id="gAddr" style="margin-top:4px"></div>
+  <div style="margin-top:4px">Floor: <b id="gLevel"></b></div>
+  <label>Heater model</label><input id="gModel" placeholder="e.g. Rheem EHG40L">
+  <label>Heater shape</label>
+  <div class="shape">
+    <button data-hs="round"><svg viewBox="0 0 60 34" width="60" height="34"><rect x="2" y="2" width="5" height="30" fill="#7f7f7f"/><ellipse cx="30" cy="17" rx="20" ry="14" fill="none" stroke="#000" stroke-width="1.5"/></svg><br>Round tank<br><small>on wall brackets</small></button>
+    <button data-hs="box"><svg viewBox="0 0 60 34" width="60" height="34"><rect x="8" y="5" width="44" height="24" fill="none" stroke="#000" stroke-width="1.5"/><circle cx="30" cy="22" r="3" fill="none" stroke="#000"/></svg><br>Slim box<br><small>rectangular</small></button>
+  </div>
+  <button class="go" id="gStart" disabled>Start schematic ▶</button>
+</div>
+<main id="mainArea">
+  <div id="side">
+    <div class="card"><h2>Things to confirm</h2><ul id="issues" style="margin:0;padding-left:18px"><li>Open a job file (JOB-xxx.json) from the phone app.</li></ul></div>
+    <div class="card" id="fields" style="display:none"><h2>Details</h2>
+      <label>Drawing title</label><input id="fTitle">
+      <label>Address</label><input id="fAddr">
+      <label>Floor level</label><input id="fLevel" type="number" min="1">
+      <label>Heater model</label><input id="fModel">
+      <label>Heater shape</label><select id="fShape"><option value="">— pick —</option><option value="round">Round tank (wall brackets)</option><option value="box">Slim box</option></select>
+    </div>
+    <div class="card" id="roomsCard" style="display:none"><h2>Rooms in the schematic</h2><div style="font-size:12px;color:#5f6368">Bathroom numbers are read from the HDB plan. Change a name here if it is wrong.</div><div id="rooms"></div>
+      <div style="font-size:12px;color:#5f6368;margin-top:6px">Default: the order the cold pipe reaches them from the meter.</div></div>
+  </div>
+  <div id="view"><div id="empty">Pick a job in the <b>Jobs</b> tab (its floor plan must be done), or import a job file.</div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js"></script>
+<script type="module">
+import { COLD, HOT, SYM, FONT, f2, esc, txt, bowtie, checkValve, breakMark, meterSym, heaterSym } from './pub-symbols.js';
+import { getJob, putJob, levelOf, notify } from './pub-store.js';
+
+const $ = id => document.getElementById(id);
+const SHEET_W = 1190.55, SHEET_H = 841.89;     // A3 landscape, pt
+const FIX_SIZE = 15;                            // fixture branch pipes are Ø15 on the office drawings
+const NAMES = { WC:'WC LCFC (DUAL FLUSH)', WB:'WASH BASIN MIXER', SH:'SHOWER MIXER', SK:'SINK TAP', SM:'SINK MIXER TAP', T:'BIB TAP', BA:'BASIN TAP', BT:'BATH TUB MIXER' };
+const MATS = { CU:'CU', SS:'SS' };
+let J = null, D = null;   // job file, editable details
+
+// ---------- text width (for layout and underlines) ----------
+const ctx = document.createElement('canvas').getContext('2d');
+const tw = (s, size, bold) => { ctx.font = `${bold ? 'bold ' : ''}${size}px Arial`; return ctx.measureText(s).width; };
+const line = (pts, col, w = 0.84, dash) => `<polyline points="${pts.map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="square" stroke-linejoin="miter"/>`;
+function label(x, y, s, size, o = {}) {   // text with a measured underline (svg2pdf ignores text-decoration)
+  const w = tw(s, size, o.bold), a = o.anchor || 'middle', x0 = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x;
+  return txt(x, y, esc(s), { size, bold: o.bold, anchor: a, rot: o.rot })
+    + (o.underline ? `<path d="M${f2(x0)},${f2(y + size * 0.62)}H${f2(x0 + w)}" stroke="#000" stroke-width="${f2(size * 0.07)}"/>` : '');
+}
+const chevron = (c, d, s = 2.6) => { const n = [-d[1], d[0]], p = (a, b) => [c[0] + d[0] * a + n[0] * b, c[1] + d[1] * a + n[1] * b];
+  return `<path d="M${p(-s, -s)}L${p(0, 0)}L${p(-s, s)}" fill="none" stroke="#000" stroke-width="0.4"/>`; };
+const tick2 = (x, y) => [0, 5].map(o => `<path d="M${f2(x + o)},${f2(y)}l1.6,1.8l3.6,-4.4" fill="none" stroke="#000" stroke-width="0.45"/>`).join('');
+
+// ---------- schematic ----------
+const pipeLbl = (size, mat) => `EXT'G Ø${size} ${MATS[mat] || mat || 'CU'} PIPE`;
+function schematic() {
+  const sc = J.schematic || {}, out = [], issues = [];
+  // proportions follow the office drawings (JOB 739373): compact, fixtures close under the headers
+  const Y = { top: 0, htr: 16, cold: 31, hot: 45, lbl: 76, ground: 171 };
+  const VAL = { SH: 112, WB: 128, WC: 138 }, valY = t => VAL[t] ?? 118;   // fixtures step down so their pipes never cross
+  const FS = 4.6, LS = 5.6, STUB = 4, END = 9;
+  const xA = 20, xR = 56, xB = 62;     // meter corridor (dashed), riser
+  const mainSize = sc.main && sc.main.size || null, mainMat = sc.main && sc.main.mat || 'CU';
+  const groups = [], drops = [];       // drops: {x, kind}
+  const k = xB + 32;
+  // kitchen / yard: connection through the stopcock (below the header label)
+  if (sc.stopcock) {
+    groups.push({ name: 'KITCHEN/YARD', x0: k - 14, x1: k + 10, two: true });
+    out.push(line([[k, Y.cold], [k, Y.cold + 34]], COLD)); out.push(bowtie([k, Y.cold + 9], [0, 1])); out.push(breakMark([k, Y.cold + 34], [0, 1]));
+    out.push(label(k - 7.4, Y.cold + 18, "CONNECTING TO EXT'G", 2.6, { rot: 90 })); out.push(label(k - 4.2, Y.cold + 18, 'KITCHEN/YARD', 2.6, { rot: 90 }));
+  }
+  // heater above the header, cold feed off the header to its right
+  const xH = Math.max(k + 22, xB + 3 + tw(pipeLbl(mainSize || '?', mainMat), FS) + 14), xF = xH + 20;
+  const heaterRuns = !!sc.heater;
+  let x = xH + 6;
+  // one supply into one valve: pipe down past the valve, across, up into it; a short stub above (the fixture tail)
+  const tail = (xd, xv, vy, col, top, dashed) => {
+    out.push(line([[xd, top], [xd, vy + END], [xv, vy + END], [xv, vy + 2.2]], col, dashed ? 0.6 : 0.84, dashed ? '2 1.5' : null));
+    if (!dashed) out.push(bowtie([xv, vy], [0, 1]));
+    out.push(line([[xv, vy - 2.2], [xv, vy - 2.2 - STUB]], col));
+  };
+  const order = D.rooms, fx = sc.fixtures || [];
+  for (const room of order) {
+    const list = fx.filter(f => f.room === room).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
+    if (!list.length) continue;
+    const g = { name: (D.names && D.names[room]) || room, x0: x - 6 };
+    for (const f of list) {
+      const hot = f.hot || f.hot_drawn, cold = f.cold || f.cold_drawn, vy = valY(f.type), ly = vy - 2.2 - STUB - 3.6;
+      const csz = Math.min(FIX_SIZE, f.cold_pipe && f.cold_pipe.size || FIX_SIZE), cmat = f.cold_pipe && f.cold_pipe.mat || 'CU';
+      const hsz = (f.hot_pipe && f.hot_pipe.size) || (sc.heater && sc.heater.hot_pipe && sc.heater.hot_pipe.size) || FIX_SIZE, hmat = f.hot_pipe && f.hot_pipe.mat || 'CU';
+      if (hot && cold) {   // mixer: red drop | hot valve, cold valve | blue drop — two separate supplies
+        tail(x, x + 6, vy, HOT, Y.hot); tail(x + 19, x + 13, vy, COLD, Y.cold);
+        out.push(label(x - 3.2, Y.lbl, pipeLbl(hsz, hmat), FS, { rot: 90 })); out.push(label(x + 15.8, Y.lbl, pipeLbl(csz, cmat), FS, { rot: 90 }));
+        out.push(label(x + 9.5, ly, f.type, LS));
+        drops.push({ x, kind: 'hot' }, { x: x + 19, kind: 'cold' });
+        if (!heaterRuns) issues.push(`${f.type} in ${room}: has hot water but no heater was marked.`);
+        x += 29;
+      } else {             // one supply (WC, or a fixture still to be confirmed): valve, then its drop to the right
+        const kind = hot ? 'hot' : 'cold', none = !hot && !cold;
+        tail(x + 7, x, vy, hot ? HOT : COLD, hot ? Y.hot : Y.cold, none);
+        out.push(label(x + 3.8, Y.lbl, none ? 'TO BE CONFIRMED' : pipeLbl(hot ? hsz : csz, hot ? hmat : cmat), FS, { rot: 90 }));
+        out.push(label(x, ly, f.type, LS));
+        drops.push({ x: x + 7, kind });
+        if (none) issues.push(`${f.type} in ${room || 'no room'}: no water connection drawn — shown dashed "TO BE CONFIRMED".`);
+        x += 17;
+      }
+      if ((f.type === 'SH' || f.type === 'WB') && cold && !hot) issues.push(`${f.type} in ${room}: cold water only (no hot pipe drawn). Check this is right.`);
+      if (cold && !f.cold_drawn) issues.push(`${f.type} in ${room}: cold supply ticked but no blue line reaches it on the plan.`);
+      if (f.hot && !f.hot_drawn) issues.push(`${f.type} in ${room}: hot supply ticked but no red line reaches it on the plan.`);
+    }
+    g.x1 = x - 7; groups.push(g); x += 10;
+  }
+  for (const f of fx) if (!f.room) issues.push(`${f.type}: not inside any room (no toilet near it).`);
+  const xEnd = x - 10;
+  const coldDrops = drops.filter(d => d.kind === 'cold'), hotDrops = drops.filter(d => d.kind === 'hot');
+  // hot header: from the heater to the last hot drop, in sections broken where a blue drop passes
+  if (heaterRuns) {
+    const hx1 = Math.max(xH, ...hotDrops.map(d => d.x));
+    out.unshift(line([[xH, Y.htr + 3.3 * SYM], [xH, Y.hot]], HOT));
+    const cuts = coldDrops.map(d => d.x).filter(cx => cx > xH && cx < hx1).sort((a, b) => a - b);
+    let a = xH; for (const c of [...cuts, null]) { const e = c == null ? hx1 : c - 2.4; if (e > a + 0.5) out.unshift(line([[a, Y.hot], [e, Y.hot]], HOT)); if (c != null) a = c + 2.4; }
+    // cold feed: off the header, up, into the heater through double check valve + stopcock
+    out.push(line([[xF, Y.cold], [xF, Y.htr], [xH + 3.3 * SYM, Y.htr]], COLD));
+    out.push(checkValve([xH + 7.6, Y.htr], [1, 0])); out.push(checkValve([xH + 11.2, Y.htr], [1, 0])); out.push(bowtie([xH + 15.6, Y.htr], [1, 0]));
+    out.push(heaterSym([xH, Y.htr]));
+    out.push(`<path d="M${f2(xH + 2.5)},${f2(Y.htr - 3.8)}L${f2(xH + 7)},${f2(Y.top - 7)}H${f2(xH + 11)}" fill="none" stroke="#000" stroke-width="0.35"/>`);
+    out.push(label(xH + 13, Y.top - 7, 'SEE HEATER DETAILS', 4.2, { anchor: 'start' }));
+  } else issues.push('No storage water heater marked on the plan.');
+  // cold header + riser + meter
+  const cx1 = Math.max(xF, xEnd, ...coldDrops.map(d => d.x)) + 8, yIn = 157;
+  if (sc.meter) {
+    out.unshift(line([[xR, yIn], [xR, Y.cold], [cx1, Y.cold]], COLD));
+    out.push(line([[xA + 4, yIn], [xR, yIn]], COLD)); out.push(breakMark([xA + 4, yIn], [1, 0]));
+    out.push(bowtie([xR, 150], [0, 1])); out.push(meterSym([xR, 141])); out.push(bowtie([xR, 132], [0, 1]));
+    out.push(chevron([xR, 120], [0, -1])); out.push(chevron([xR, 64], [0, -1])); out.push(chevron([xB + 7 + tw(pipeLbl(mainSize || '?', mainMat), FS), Y.cold], [1, 0]));
+    out.push(label(xR - 4, 92, pipeLbl(mainSize || '?', mainMat), FS, { rot: 90 }));
+    out.push(label(xB + 3, Y.cold - 4.2, pipeLbl(mainSize || '?', mainMat), FS, { anchor: 'start' }));
+    out.push(label(xA - 2, 138, "EXT'G", 4.4, { anchor: 'end' })); out.push(label(xA - 2, 144, 'METER', 4.4, { anchor: 'end' }));
+    if (!mainSize) issues.push('Main pipe size not set on the plan (shown as Ø?).');
+  } else { out.unshift(line([[xR, Y.cold], [cx1, Y.cold]], COLD)); issues.push('No water meter marked on the plan.'); }
+  // corridor (dashed), ceiling line, ground line, room names, level
+  const right = cx1 + 14;
+  out.push(line([[xA, Y.ground + 14], [xA, Y.top]], '#000', 0.35, '4 2'), line([[xB, Y.ground], [xB, Y.top]], '#000', 0.35, '4 2'));
+  out.push(line([[xA, Y.top], [right, Y.top]], '#000', 0.35, '4 2'));
+  out.push(line([[xA - 22, Y.ground], [right, Y.ground]], '#000', 0.4));
+  out.push(breakMark([xA, Y.ground + 8], [0, 1]));
+  for (const g of groups) {
+    const c = (g.x0 + g.x1) / 2;
+    if (g.two) { out.push(label(c, Y.ground + 6, 'KITCHEN/', LS)); out.push(label(c, Y.ground + 12.5, 'YARD', LS)); }
+    else out.push(label(c, Y.ground + 6, g.name, LS));
+  }
+  out.push(label(right, Y.ground + 6, D.level ? `LEVEL ${D.level}` : 'LEVEL ?', LS, { anchor: 'end' }));
+  return { svg: out.join(''), w: right - (xA - 24), x0: xA - 24, y0: Y.top - 12, h: Y.ground + 18 - (Y.top - 12), issues };
+}
+
+// ---------- heater detail ----------
+function heaterDetail(shape, model) {
+  const o = [], M = (model || 'STORAGE WATER HEATER').toUpperCase(), lead = (pts) => line(pts, '#000', 0.3);
+  const name = [M, 'STORAGE WATER', 'HEATER'];
+  if (shape === 'box') {
+    o.push(`<rect x="0" y="0" width="70" height="40" fill="#fff" stroke="#000" stroke-width="0.6"/>`);
+    o.push(`<circle cx="35" cy="30" r="3" fill="none" stroke="#000" stroke-width="0.4"/><circle cx="35" cy="30" r="1" fill="#000"/>`);
+    o.push(line([[52, 40], [52, 52], [116, 52]], COLD)); o.push(checkValve([62, 52], [1, 0])); o.push(checkValve([68, 52], [1, 0])); o.push(bowtie([76, 52], [1, 0]));
+    o.push(chevron([108, 52], [-1, 0], 2));
+    o.push(label(69, 47.5, 'DOUBLE CHECK VALVE', 3, {}));
+    o.push(label(76, 57.5, 'STOPCOCK', 3, {})); o.push(label(90, 47.5, 'COLD WATER PIPE', 3, { anchor: 'start' }));
+    o.push(`<path d="M45,40V48" stroke="#000" stroke-width="1.2"/>`); o.push(label(43, 44, 'TPRV', 3, { anchor: 'end' }));
+    o.push(line([[45, 48], [45, 66]], '#000', 0.4)); o.push(label(47, 64, 'Ø15 DRAIN PIPE', 3, { anchor: 'start' })); o.push(label(47, 67.5, 'TO NEAREST FLOOR TRAP', 3, { anchor: 'start' }));
+    o.push(line([[10, 40], [10, 48], [-30, 48]], HOT)); o.push(chevron([-28, 48], [-1, 0], 2)); o.push(label(-26, 44.5, 'HOT WATER PIPE', 3, { anchor: 'start' }));
+    name.forEach((s, i) => o.push(label(82, 4 + i * 5.2, s, 4, { anchor: 'start', bold: true, underline: true })));
+    return { svg: o.join(''), x0: -32, y0: -4, w: 175, h: 74 };
+  }
+  // round tank on wall brackets
+  o.push(`<rect x="-14" y="-8" width="9" height="62" fill="#7f7f7f" stroke="#000" stroke-width="0.3"/>`);
+  o.push(label(-9.5, 23, 'WALL', 3.2, { rot: 90 }));
+  o.push(`<ellipse cx="24" cy="23" rx="23" ry="18" fill="#fff" stroke="#000" stroke-width="0.6"/><ellipse cx="24" cy="23" rx="16" ry="12" fill="none" stroke="#000" stroke-width="0.4"/>`);
+  o.push(`<circle cx="22" cy="14" r="1.6" fill="none" stroke="#000" stroke-width="0.4"/>`);
+  o.push(line([[-5, 3], [8, 3]], '#000', 0.6), line([[-5, 43], [8, 43]], '#000', 0.6));   // brackets
+  o.push(lead([[-3, 1], [6, -8], [44, -8]])); o.push(label(8, -10.2, 'HILTI DROP IN ANCHOR BOLT', 3, { anchor: 'start' }));
+  o.push(lead([[6, 3], [12, -2], [44, -2]])); o.push(label(14, -4.2, 'MILD STEEL POWDER COAT BRACKET', 3, { anchor: 'start' }));
+  o.push(line([[22, 14], [64, 14]], HOT)); o.push(chevron([64, 14], [1, 0], 2)); o.push(label(42, 10.5, 'HWP', 3, {}));
+  o.push(line([[30, 41], [30, 64]], COLD)); o.push(checkValve([30, 47], [0, 1])); o.push(checkValve([30, 52], [0, 1])); o.push(bowtie([30, 58.5], [0, 1]));
+  o.push(label(33, 43, 'CWP', 3, { anchor: 'start' })); o.push(label(34, 49.5, 'DOUBLE CHECK VALVE', 3, { anchor: 'start' })); o.push(label(34, 58.5, 'STOPCOCK', 3, { anchor: 'start' }));
+  o.push(`<path d="M12,37L9,41" stroke="#000" stroke-width="1.2"/>`); o.push(label(6, 42, 'TPRV', 3, { anchor: 'end' }));
+  o.push(line([[9, 41], [9, 64]], '#000', 0.4)); o.push(label(9, 67.5, 'Ø15 DRAIN PIPE TO', 3, { anchor: 'start' })); o.push(label(9, 71, 'NEAREST FLOOR TRAP', 3, { anchor: 'start' }));
+  name.forEach((s, i) => o.push(label(72, 6 + i * 5.2, s, 4, { anchor: 'start', bold: true, underline: true })));
+  return { svg: o.join(''), x0: -16, y0: -14, w: 175, h: 88 };
+}
+
+// ---------- legend ----------
+function legend(present) {
+  const rows = [
+    ['sym:gv', 'GATE VALVE/ STOPCOCK', ''], ['sym:cv', 'CHECK VALVE', ''], ['TPRV', 'TEMPERATURE PRESSURE RELIEF VALVE', ''],
+    ['sym:cold', 'COLD WATER PIPE', 'CWP'], ['sym:hot', 'HOT WATER PIPE', 'HWP'],
+    ...['T', 'SH', 'WC', 'SM', 'SK', 'BA', 'WB', 'BT'].filter(t => present.has(t)).map(t => [t, NAMES[t], 'tick']),
+    ['sym:h', 'STORAGE WATER HEATER', ''],
+  ];
+  const W = 178, RH = 9.5, o = [];
+  o.push(`<rect x="0" y="0" width="${W}" height="${RH * (rows.length + 1)}" fill="#fff" stroke="#000" stroke-width="0.5"/>`);
+  o.push(label(28, RH / 2, 'LEGEND:', 4.2, { anchor: 'start', bold: true })); o.push(label(W - 4, RH / 2, 'MWELS', 4.2, { anchor: 'end' }));
+  rows.forEach(([s, d, r], i) => {
+    const y = RH * (i + 1), c = y + RH / 2;
+    o.push(line([[0, y], [W, y]], '#000', 0.3));
+    if (s === 'sym:gv') o.push(bowtie([9, c], [1, 0])); else if (s === 'sym:cv') o.push(checkValve([9, c], [1, 0]));
+    else if (s === 'sym:cold') o.push(line([[4, c], [14, c]], COLD)); else if (s === 'sym:hot') o.push(line([[4, c], [14, c]], HOT));
+    else if (s === 'sym:h') o.push(heaterSym([9, c], 2.8));
+    else o.push(label(s.length > 2 ? 3 : 9, c, s, 3.8, { anchor: s.length > 2 ? 'start' : 'middle' }));
+    o.push(label(s.length > 2 && !s.startsWith('sym') ? 22 : 18, c, d, 3.8, { anchor: 'start' }));
+    if (r === 'tick') { o.push(line([[W - 30, y], [W - 30, y + RH]], '#000', 0.3)); o.push(tick2(W - 22, c + 0.6)); }
+    else if (r) o.push(label(W - 15, c, r, 3.8));
+  });
+  return { svg: o.join(''), w: W, h: RH * (rows.length + 1) };
+}
+
+// ---------- the sheet ----------
+const at = (svg, x, y, k = 1) => `<g transform="translate(${f2(x)},${f2(y)}) scale(${f2(k)})">${svg}</g>`;
+function fitInto(box, w, h, maxK = 1.8) { const k = Math.min(box.w / w, box.h / h, maxK); return { k, x: box.x + (box.w - w * k) / 2, y: box.y + (box.h - h * k) / 2 }; }
+function buildSheet() {
+  const o = [], issues = [];
+  // left: floor plan from the phone app
+  const ps = (J.plan_svg || '').replace(/<\?xml[^>]*>\s*/, '');
+  const vb = (ps.match(/viewBox="([^"]+)"/) || [])[1];
+  if (vb) {
+    const [, , vw, vh] = vb.split(/\s+/).map(Number), f = fitInto({ x: 40, y: 50, w: 600, h: 650 }, vw, vh, 3);
+    o.push(ps.replace(/<svg\b[^>]*?\swidth="[^"]*"\s+height="[^"]*"/, m => m.replace(/\swidth="[^"]*"\s+height="[^"]*"/, ` x="${f2(f.x)}" y="${f2(f.y)}" width="${f2(vw * f.k)}" height="${f2(vh * f.k)}"`)));
+    const ty = f.y + vh * f.k + 18;
+    o.push(label(340, ty, D.title, 8.5, { bold: true, underline: true })); o.push(label(340, ty + 12, D.addr, 8.5, { bold: true, underline: true }));
+  } else issues.push('The job file has no floor plan drawing (save it again from the phone app).');
+  // right top: heater detail + declaration, legend + notes
+  const hd = heaterDetail(D.shape, D.model);
+  o.push(at(hd.svg, 700 - hd.x0 * 1.15, 92 - hd.y0 * 1.15, 1.15));
+  const decl = ['*I declare that the installation of double check valves are', 'safe and effective to prevent backflow and the back', 'siphonage of water from the storage water heater inlet', 'pipe and shall be safe and no risk of scalding.'];
+  decl.forEach((s, i) => o.push(label(690, 210 + i * 6.4, s, 4.3, { anchor: 'start' })));
+  o.push(label(690, 245, 'TYPICAL INSTALLATION DETAIL', 6.2, { anchor: 'start', bold: true }));
+  o.push(label(690, 253, 'FOR STORAGE WATER HEATER', 6.2, { anchor: 'start', bold: true, underline: true }));
+  o.push(label(690, 262, 'NOT TO SCALE', 3.8, { anchor: 'start' }));
+  const present = new Set((J.schematic && J.schematic.fixtures || []).map(f => f.type)), lg = legend(present);
+  o.push(at(lg.svg, 960, 88));
+  const mats = (J.schematic && J.schematic.materials) || ['CU'];
+  const notes = ["ALL EXT'G CU AND NEW CU PIPES WITH COMPRESSION JOINT", ...(mats.includes('SS') ? ["ALL EXT'G SS AND NEW SS PIPES WITH COMPRESSION JOINT"] : [])];
+  let ny = 88 + lg.h + 8;
+  for (const n of notes) { o.push(label(964, ny, '-', 4.2, { anchor: 'start' })); o.push(label(974, ny, n, 4.2, { anchor: 'start' })); ny += 6; }
+  // right bottom: schematic
+  const sc = schematic(); issues.push(...sc.issues);
+  const f = fitInto({ x: 660, y: 300, w: 500, h: 430 }, sc.w, sc.h, 1.6);
+  o.push(at(at(sc.svg, -sc.x0, -sc.y0), f.x, f.y, f.k));
+  o.push(label(f.x + sc.w * f.k / 2, f.y + sc.h * f.k + 24, 'SCHEMATIC DIAGRAM', 11, { bold: true, underline: true }));
+  if (!D.model) issues.push('Heater model not entered.');
+  if (!D.shape) issues.push('Heater shape not picked (round tank or slim box).');
+  if (!D.level) issues.push('Floor level unknown.');
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${SHEET_W}pt" height="${SHEET_H}pt" viewBox="0 0 ${SHEET_W} ${SHEET_H}" font-family="${FONT}">`
+    + `<rect width="${SHEET_W}" height="${SHEET_H}" fill="#fff"/>` + o.join('') + `</svg>`;
+  return { svg, issues: [...new Set(issues)] };
+}
+
+// ---------- UI ----------
+let cur = null, NO = null, saveT = null;
+const saveSch = () => { if (!NO) return; clearTimeout(saveT); saveT = setTimeout(() => putJob(NO, { sch: { ...D, rooms: [...D.rooms] } }).then(() => notify('saved', NO)), 300); };
+function render() {
+  cur = buildSheet();
+  $('view').innerHTML = cur.svg.replace(/^<\?xml[^>]*>\s*/, '');
+  $('issues').innerHTML = cur.issues.length ? cur.issues.map(s => `<li class="bad">${esc(s)}</li>`).join('') + `<li>Fix these before submitting.</li>` : `<li class="ok">Nothing to confirm — ready to submit.</li>`;
+  $('rooms').innerHTML = D.rooms.map((r, i) => `<div class="r"><span>${i + 1}.</span><input data-n="${esc(r)}" value="${esc((D.names || {})[r] || r)}" style="flex:3"><button data-u="${i}" ${i ? '' : 'disabled'}>▲</button><button data-d="${i}" ${i < D.rooms.length - 1 ? '' : 'disabled'}>▼</button></div>`).join('');
+  $('rooms').querySelectorAll('[data-n]').forEach(inp => inp.onchange = () => { D.names = { ...(D.names || {}), [inp.dataset.n]: inp.value.trim().toUpperCase() || inp.dataset.n }; render(); });
+  $('rooms').querySelectorAll('button').forEach(b => b.onclick = () => { const i = +(b.dataset.u ?? b.dataset.d), j = b.dataset.u != null ? i - 1 : i + 1; [D.rooms[i], D.rooms[j]] = [D.rooms[j], D.rooms[i]]; render(); });
+  ['bSvg', 'bPng', 'bPdf'].forEach(id => $(id).disabled = false);
+  saveSch();
+}
+function showSheet(on) { $('gate').style.display = on ? 'none' : 'block'; $('mainArea').style.display = on ? 'flex' : 'none'; }
+// step 2 needs the heater model and shape before it starts (the floor comes from the address)
+function gate() {
+  $('gNo').textContent = NO || ''; $('gAddr').textContent = D.addr; $('gLevel').textContent = D.level ?? '— (no "#nn-" in the address)';
+  $('gModel').value = D.model;
+  const upd = () => { $('gate').querySelectorAll('[data-hs]').forEach(b => b.classList.toggle('on', b.dataset.hs === D.shape)); $('gStart').disabled = !(D.model.trim() && D.shape); };
+  $('gModel').oninput = e => { D.model = e.target.value; upd(); };
+  $('gate').querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { D.shape = b.dataset.hs; upd(); });
+  $('gStart').onclick = () => { $('fModel').value = D.model; $('fShape').value = D.shape; showSheet(true); render(); };
+  upd(); showSheet(false);
+}
+function load(j, rec) {
+  J = j; const job = j.job || {}; NO = job.no || (rec && rec.no) || null;
+  const addr = (rec && rec.address) || job.address || `${job.block || ''} ${job.street || ''} #${job.unit || ''} SINGAPORE ${job.postal || ''}`.replace(/\s+/g, ' ').trim();
+  D = { title: job.job_type || 'REPLACEMENT OF STORAGE WATER HEATER', addr, level: levelOf(addr) ?? j.level ?? null, model: job.heater_model || '', shape: job.heater_shape || '', rooms: [...((j.schematic && j.schematic.rooms) || [])] };
+  if (rec && rec.sch) { const r = [...D.rooms]; Object.assign(D, rec.sch); D.rooms = [...rec.sch.rooms.filter(x => r.includes(x)), ...r.filter(x => !rec.sch.rooms.includes(x))]; }
+  if (!j.schematic) { $('msg').innerHTML = '<span class="bad">This job file is from an older app version — save it again from the phone app.</span>'; J.schematic = { fixtures: [], rooms: [] }; }
+  else $('msg').textContent = `Job ${NO || ''}`;
+  $('fTitle').value = D.title; $('fAddr').value = D.addr; $('fLevel').value = D.level ?? ''; $('fModel').value = D.model; $('fShape').value = D.shape;
+  $('fields').style.display = $('roomsCard').style.display = 'block';
+  if (D.model.trim() && D.shape) { showSheet(true); render(); } else gate();
+}
+async function openJob(no) {
+  const rec = await getJob(no);
+  if (!rec) { $('msg').innerHTML = `<span class="bad">Job ${esc(no)} is not in Jobs on this device.</span>`; return; }
+  if (!rec.plan_done || !rec.job_file) { $('view').innerHTML = `<div id="empty">Job <b>${esc(no)}</b>: finish the <b>Floor Plan</b> first.</div>`; $('msg').textContent = ''; return; }
+  load(rec.job_file, rec);
+}
+$('fTitle').oninput = e => { D.title = e.target.value; render(); };
+$('fAddr').oninput = e => { D.addr = e.target.value; const l = levelOf(D.addr); if (l) { D.level = l; $('fLevel').value = l; } render(); };
+$('fLevel').oninput = e => { D.level = e.target.value ? +e.target.value : null; render(); };
+$('fModel').oninput = e => { D.model = e.target.value; render(); };
+$('fShape').onchange = e => { D.shape = e.target.value; render(); };
+$('file').onchange = async e => {   // a job file from another device: add it to Jobs, then open it
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()), no = j.job && j.job.no; if (!no) throw new Error('no job number in the file');
+    delete j.pdfB64; delete j.ai;
+    await putJob(no, { address: j.job.address || '', job_file: j, plan_done: true }); notify('saved', no); await openJob(no);
+  } catch (err) { $('msg').innerHTML = `<span class="bad">Could not read that file: ${esc(err.message)}</span>`; }
+};
+const markDone = () => { if (NO) putJob(NO, { sch: { ...D, rooms: [...D.rooms] }, sch_done: true }).then(() => { notify('sch_done', NO); $('msg').innerHTML = `Job ${esc(NO)} · <span class="ok">✔ schematic saved to Jobs</span>`; }); };
+showSheet(true);
+{ const q = new URLSearchParams(location.search).get('job'); if (q) openJob(q); }
+
+const fname = ext => `JOB-${(J.job && J.job.no) || 'unknown'}-PUB-SHEET.${ext}`;
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+$('bSvg').onclick = () => { download(new Blob([cur.svg], { type: 'image/svg+xml' }), fname('svg')); markDone(); };
+$('bPng').onclick = () => {
+  const k = 3, img = new Image();
+  img.onload = () => { const cv = document.createElement('canvas'); cv.width = Math.round(SHEET_W * k); cv.height = Math.round(SHEET_H * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    URL.revokeObjectURL(img.src); cv.toBlob(b => download(b, fname('png')), 'image/png'); markDone(); };
+  img.src = URL.createObjectURL(new Blob([cur.svg], { type: 'image/svg+xml' }));
+};
+$('bPdf').onclick = async () => {
+  const el = new DOMParser().parseFromString(cur.svg, 'image/svg+xml').documentElement;
+  const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;left:-99999px;top:0'; holder.appendChild(el); document.body.appendChild(holder);
+  try {
+    const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a3' });
+    await doc.svg(el, { x: 0, y: 0, width: SHEET_W, height: SHEET_H });
+    doc.save(fname('pdf')); markDone();
+  } catch (err) { $('msg').innerHTML = `<span class="bad">PDF failed: ${esc(err.message)}</span>`; }
+  holder.remove();
+};
+window.__sheet = { load, openJob, get cur() { return cur; }, get D() { return D; } };
+</script>
+</body>
+</html>
