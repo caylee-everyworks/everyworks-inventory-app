@@ -128,12 +128,48 @@ function schematic() {
   const order = D.rooms, fx = sc.fixtures || [];
   for (const room of order) {
     const list = fx.filter(f => f.room === room).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
+    { // WC and WB are fed from one blue drop, so the WC sits just before the WB
+      const wc = list.findIndex(f => f.type === 'WC'), wb = list.findIndex(f => f.type === 'WB');
+      if (wc >= 0 && wb >= 0 && wc !== wb - 1) { const [w] = list.splice(wc, 1); list.splice(list.indexOf(list.find(f => f.type === 'WB')), 0, w); }
+    }
     if (!list.length) continue;
     const g = { name: (D.names && D.names[room]) || room, x0: x - 6 };
-    for (const f of list) {
+    const info = f => {
       const hot = f.hot || f.hot_drawn, cold = f.cold || f.cold_drawn, vy = valY(f.type), ly = vy - 2.2 - STUB - 3.6;
       const csz = Math.min(FIX_SIZE, f.cold_pipe && f.cold_pipe.size || FIX_SIZE), cmat = f.cold_pipe && f.cold_pipe.mat || 'CU';
       const hsz = (f.hot_pipe && f.hot_pipe.size) || (sc.heater && sc.heater.hot_pipe && sc.heater.hot_pipe.size) || FIX_SIZE, hmat = f.hot_pipe && f.hot_pipe.mat || 'CU';
+      return { hot, cold, vy, ly, csz, cmat, hsz, hmat };
+    };
+    let skip = null;
+    for (const [i, f] of list.entries()) {
+      if (f === skip) continue;
+      const { hot, cold, vy, ly, csz, cmat, hsz, hmat } = info(f);
+      const nx = list[i + 1], n = nx && info(nx);
+      if (f.type === 'WC' && cold && !hot && nx && nx.type === 'WB' && n.cold && n.vy < vy) {
+        // WC + WB next to it share ONE blue drop: down to the WC valve, with a branch across to the WB cold valve
+        const xd = x + 7, bY = n.vy + END - 1.5;
+        tail(xd, x, vy, COLD, Y.cold);
+        out.push(label(x + 3.8, Y.lbl, pipeLbl(csz, cmat), FS, { rot: 90 })); out.push(label(x, ly, f.type, LS));
+        drops.push({ x: xd, kind: 'cold' });
+        let xv = xd + 8;
+        if (n.hot) {                 // WB hot: its own red drop, ending above the blue branch so they never cross
+          const xr = xv; xv = xr + 6;
+          out.push(line([[xr, Y.hot], [xr, bY - 3.5], [xv, bY - 3.5], [xv, n.vy + 2.2]], HOT)); out.push(bowtie([xv, n.vy], [0, 1]));
+          out.push(line([[xv, n.vy - 2.2], [xv, n.vy - 2.2 - STUB]], HOT));
+          out.push(label(xr - 3.2, Y.lbl, pipeLbl(n.hsz, n.hmat), FS, { rot: 90 }));
+          drops.push({ x: xr, kind: 'hot' }); xv += 7;
+          if (!heaterRuns) issues.push(`WB in ${room}: has hot water but no heater was marked.`);
+        } else issues.push(`WB in ${room}: cold water only (no hot pipe drawn). Check this is right.`);
+        out.push(line([[xd, bY], [xv, bY], [xv, n.vy + 2.2]], COLD)); out.push(bowtie([xv, n.vy], [0, 1]));
+        out.push(line([[xv, n.vy - 2.2], [xv, n.vy - 2.2 - STUB]], COLD));
+        out.push(`<circle cx="${f2(xd)}" cy="${f2(bY)}" r="0.7" fill="${COLD}"/>`);
+        out.push(label(n.hot ? xv - 3.5 : xv, n.ly, 'WB', LS));
+        for (const [ff, ii] of [[f, info(f)], [nx, n]]) {
+          if (ii.cold && !ff.cold_drawn) issues.push(`${ff.type} in ${room}: cold supply ticked but no blue line reaches it on the plan.`);
+          if (ff.hot && !ff.hot_drawn) issues.push(`${ff.type} in ${room}: hot supply ticked but no red line reaches it on the plan.`);
+        }
+        skip = nx; x = xv + 10; continue;
+      }
       if (hot && cold) {   // mixer: red drop | hot valve, cold valve | blue drop — two separate supplies
         tail(x, x + 6, vy, HOT, Y.hot); tail(x + 19, x + 13, vy, COLD, Y.cold);
         out.push(label(x - 3.2, Y.lbl, pipeLbl(hsz, hmat), FS, { rot: 90 })); out.push(label(x + 15.8, Y.lbl, pipeLbl(csz, cmat), FS, { rot: 90 }));
