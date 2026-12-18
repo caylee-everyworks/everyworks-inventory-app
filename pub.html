@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Everyworks PUB Drawing</title>
+<style>
+  :root { --blue:#1a73e8; --green:#188038; --orange:#e37400; --grey:#5f6368; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+  html, body { height:100%; }
+  body { display:flex; flex-direction:column; background:#f6f8fa; color:#202124; }
+  nav { display:flex; background:#083b6b; flex:0 0 auto; }
+  nav button { flex:1; padding:10px 4px; border:none; background:none; color:#c9d8ea; font-size:15px; white-space:nowrap; font-weight:700; border-bottom:3px solid transparent; cursor:pointer; }
+  nav button.on { color:#fff; border-bottom-color:#fff; }
+  @media (max-width:430px) { nav button { font-size:14px; } nav .long { display:none; } }
+  .pane { flex:1 1 auto; display:none; min-height:0; }
+  .pane.on { display:flex; }
+  iframe { border:none; width:100%; height:100%; flex:1; }
+  #jobs { flex-direction:column; overflow:auto; padding:14px; gap:10px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bar button, .imp { padding:10px 14px; border:none; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; background:#e8eaed; }
+  .bar .new { background:var(--green); color:#fff; }
+  .imp input { display:none; }
+  .job { background:#fff; border:1px solid #dadce0; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .job .h { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .job .no { font-size:17px; font-weight:800; }
+  .job .when { font-size:12px; color:var(--grey); }
+  .job .addr { font-size:14px; color:#3c4043; }
+  .steps { display:flex; gap:8px; flex-wrap:wrap; }
+  .st { flex:1 1 180px; text-align:left; padding:9px 12px; border-radius:8px; border:2px solid #dadce0; background:#fff; font-size:14px; cursor:pointer; }
+  .st b { display:block; font-size:13px; color:var(--grey); font-weight:600; }
+  .st.done { border-color:var(--green); color:var(--green); font-weight:700; }
+  .st.prog { border-color:var(--orange); color:#b05a00; font-weight:700; }
+  .st.todo { border-color:var(--blue); color:var(--blue); font-weight:700; }
+  .st:disabled { color:#9aa0a6; cursor:default; }
+  .del { background:none; border:none; color:#c5221f; font-size:13px; cursor:pointer; }
+  .empty { color:var(--grey); text-align:center; padding:40px 10px; }
+  .note { font-size:12px; color:var(--grey); }
+</style>
+</head>
+<body>
+<nav>
+  <button data-t="plan">Floor Plan</button>
+  <button data-t="sch">Schematic<span class="long"> Diagram</span></button>
+  <button data-t="jobs">Jobs</button>
+</nav>
+<div class="pane" id="plan"><iframe id="fPlan" title="Floor plan"></iframe></div>
+<div class="pane" id="sch"><iframe id="fSch" title="Schematic diagram"></iframe></div>
+<div class="pane" id="jobs">
+  <div class="bar">
+    <button class="new" id="newJob">＋ New job</button>
+    <label class="imp">📂 Import job file<input id="imp" type="file" accept=".json,application/json"></label>
+  </div>
+  <div class="note">Jobs are saved on this device only.</div>
+  <div id="list"></div>
+</div>
+<script type="module">
+import { listJobs, getJob, putJob, deleteJob } from './pub-store.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const src = { plan: 'pub-drawing.html', sch: 'pub-schematic.html' };
+const loaded = {};
+
+function tab(t, job) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t));
+  if (t !== 'jobs') {
+    const f = t === 'plan' ? $('fPlan') : $('fSch');
+    const want = job ? `${src[t]}?job=${encodeURIComponent(job)}` : null;
+    if (want && loaded[t] !== want) { f.src = want; loaded[t] = want; }
+    else if (!loaded[t]) { f.src = src[t]; loaded[t] = src[t]; }
+  } else showJobs();
+  history.replaceState(null, '', `#${t}${job ? '=' + encodeURIComponent(job) : ''}`);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.t));
+$('newJob').onclick = () => { $('fPlan').src = src.plan + '?new=' + Date.now(); loaded.plan = 'new'; tab('plan'); };
+
+const day = iso => iso ? new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+async function showJobs() {
+  const jobs = await listJobs();
+  if (!jobs.length) { $('list').innerHTML = '<div class="empty">No jobs yet. Tap <b>＋ New job</b> to draw a floor plan.</div>'; return; }
+  $('list').innerHTML = jobs.map(j => {
+    const p = j.plan_done ? ['done', 'Done ✓'] : j.state ? ['prog', 'In progress'] : ['todo', 'Not started'];
+    const s = !j.plan_done ? ['', 'Waiting for floor plan'] : j.sch_done ? ['done', 'Done ✓'] : j.sch ? ['prog', 'In progress'] : ['todo', 'To do'];
+    return `<div class="job"><div class="h"><span class="no">Job ${esc(j.no)}</span><span class="when">${day(j.updated)}</span></div>
+      <div class="addr">${esc(j.address || '—')}</div>
+      <div class="steps">
+        <button class="st ${p[0]}" data-go="plan" data-no="${esc(j.no)}"><b>Step 1 · Floor Plan</b>${p[1]}</button>
+        <button class="st ${s[0]}" data-go="sch" data-no="${esc(j.no)}" ${j.plan_done ? '' : 'disabled'}><b>Step 2 · Schematic Diagram</b>${s[1]}</button>
+      </div>
+      <div><button class="del" data-del="${esc(j.no)}">Delete job</button></div></div>`;
+  }).join('');
+  $('list').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = b.dataset.go; loaded[t] = null; tab(t, b.dataset.no); });
+  $('list').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm(`Delete job ${b.dataset.del} from this device? This cannot be undone.`)) return;
+    await deleteJob(b.dataset.del); showJobs(); });
+}
+$('imp').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()), no = j.job && j.job.no; if (!no) throw new Error('no job number in the file');
+    const old = await getJob(no); if (old && !confirm(`Job ${no} is already in Jobs. Replace its floor plan with this file?`)) return;
+    delete j.pdfB64; delete j.ai;
+    await putJob(no, { address: j.job.address || old?.address || '', job_file: j, plan_done: true }); showJobs();
+  } catch (err) { alert('Could not read that file: ' + err.message); }
+};
+// the pages tell us when a job changes
+window.addEventListener('message', e => { if (e.data && e.data.pub && $('jobs').classList.contains('on')) showJobs(); });
+
+{ const m = location.hash.match(/^#(plan|sch|jobs)(?:=(.+))?$/); tab(m ? m[1] : 'jobs', m && m[2] ? decodeURIComponent(m[2]) : null); }
+</script>
+</body>
+</html>
