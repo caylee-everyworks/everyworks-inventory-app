@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Everyworks — PUB Water Pipe Drawing</title>
+<style>
+  :root { --blue:#1a73e8; --cold:#1f2fb5; --hot:#e0201b; --green:#188038; --grey:#5f6368; --bg:#f6f8fa; --orange:#e37400; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  html, body { height:100%; background:var(--bg); color:#202124; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; }
+  #top { background:#0b5394; color:#fff; padding:10px 14px 8px; }
+  #title { font-size:19px; font-weight:700; }
+  #hint { font-size:15px; opacity:.95; margin-top:3px; min-height:19px; }
+  #legend { display:flex; gap:6px; padding:8px; background:#fff; border-bottom:1px solid #dadce0; overflow-x:auto; scrollbar-width:none; }
+  #legend:empty { display:none; }
+  .lg { flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:7px 10px 7px 7px; border-radius:22px; border:2px solid #dadce0; background:#fff; font-size:14px; font-weight:600; color:#202124; }
+  .lg .dot { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; border:2px solid; }
+  .lg .st { font-size:13px; color:var(--grey); font-weight:700; }
+  .lg.done .st { color:var(--green); }
+  .lg.sel { border-color:var(--blue); background:#e8f0fe; box-shadow:0 0 0 2px #c6dafc; }
+  .tab { flex:1 1 0; justify-content:center; padding:10px; font-size:16px; }
+  .tab.cold.sel { border-color:var(--cold); background:#e3e7fb; }
+  .tab.hot.sel { border-color:var(--hot); background:#fdecea; }
+  #tools { display:none; gap:6px; padding:6px 8px; background:#fff; border-bottom:1px solid #dadce0; flex-wrap:wrap; align-items:center; }
+  #tools button { padding:8px 12px; border-radius:18px; border:2px solid #dadce0; background:#fff; font-size:14px; font-weight:700; color:#202124; }
+  #tools button.on { border-color:var(--blue); background:#e8f0fe; color:var(--blue); }
+  #tools button:disabled { opacity:.4; }
+  #tools .sep { width:1px; height:24px; background:#dadce0; margin:0 2px; }
+  #planWrap { flex:1; position:relative; overflow:hidden; background:#fff; touch-action:none; }
+  #plan { width:100%; height:100%; display:block; touch-action:none; }
+  #toast { position:absolute; left:50%; top:10px; transform:translateX(-50%); background:rgba(32,33,36,.9); color:#fff; padding:8px 14px; border-radius:18px; font-size:14px; display:none; max-width:90%; text-align:center; pointer-events:none; }
+  #branchBox { display:none; background:#fff8ec; border-top:2px solid #f6c78a; padding:8px 10px; align-items:center; gap:10px; }
+  #branchBox .note { flex:1; font-size:14px; color:#6b3d00; line-height:1.3; }
+  #branchBox button { flex:0 0 auto; padding:14px 16px; font-size:17px; font-weight:800; border-radius:12px; border:3px solid var(--orange); background:#fff; color:#b05a00; }
+  #branchBox button.on { background:var(--orange); color:#fff; animation:blink 1s infinite; }
+  #branchBox button:disabled { opacity:.4; }
+  #info { background:#fff; border-top:1px solid #dadce0; padding:8px 12px; font-size:14px; display:none; }
+  #info input { width:100%; font-size:16px; padding:8px; border:1px solid #dadce0; border-radius:8px; margin-top:4px; }
+  #info .mini.on { border-color:var(--blue); background:#e8f0fe; color:var(--blue); }
+  #info .mini { margin-left:8px; padding:5px 10px; border-radius:14px; border:2px solid #dadce0; background:#fff; font-weight:700; font-size:13px; }
+  #bottom { display:flex; gap:8px; padding:10px; background:#fff; }
+  #bottom:empty { display:none; }
+  #bottom button { flex:1; padding:15px 6px; font-size:16px; font-weight:700; border:none; border-radius:10px; background:#e8eaed; color:#202124; }
+  #bottom button.go { background:var(--green); color:#fff; }
+  #bottom button.blue { background:var(--blue); color:#fff; }
+  #bottom button.wait { background:#a8c7a9; color:#fff; }
+  #start { position:absolute; inset:0; background:var(--bg); overflow:auto; padding:18px; display:none; }
+  .card { background:#fff; border:1px solid #dadce0; border-radius:12px; padding:16px; margin-bottom:12px; }
+  label { display:block; font-size:14px; color:var(--grey); margin:10px 0 4px; }
+  input[type=text], input[type=tel] { width:100%; font-size:18px; padding:12px; border:1px solid #dadce0; border-radius:8px; }
+  .big { display:block; width:100%; padding:18px; font-size:18px; font-weight:700; border:none; border-radius:12px; background:var(--blue); color:#fff; margin-top:12px; text-align:center; }
+  .big.green { background:var(--green); }
+  .muted { color:var(--grey); font-size:14px; }
+  .bad { color:var(--hot); font-weight:600; }
+  .ok { color:var(--green); font-weight:600; }
+  @keyframes blink { 50% { opacity:.2; } }
+  .blink { animation:blink 1s infinite; }
+  @keyframes pulse { 0% { transform:scale(1); opacity:.9; } 100% { transform:scale(3.2); opacity:0; } }
+  .pulse { transform-box:fill-box; transform-origin:center; animation:pulse 1.3s ease-out infinite; }
+</style>
+</head>
+<body>
+<div id="top"><div id="title"></div><div id="hint"></div></div>
+<div id="legend"></div>
+<div id="tools"></div>
+<div id="planWrap">
+  <svg id="plan" xmlns="http://www.w3.org/2000/svg"><g id="cam"><g id="world"><g id="planG"></g><g id="pipes"></g><g id="final"></g><g id="pins"></g></g></g></svg>
+  <div id="toast"></div>
+  <div id="start">
+    <div class="card">
+      <div style="font-size:20px;font-weight:700">New PUB drawing</div>
+      <div class="muted" style="margin-top:4px">Storage water heater replacement</div>
+      <label>1 · Job number</label><input id="jobNo" type="tel" inputmode="numeric" placeholder="e.g. 738666">
+      <label>2 · HDB floor plan</label>
+      <label class="big" for="pdfFile" id="pdfLbl">📄 Choose HDB floor plan (PDF)</label>
+      <input id="pdfFile" type="file" accept="application/pdf" style="display:none">
+      <label>3 · Address</label><input id="addr" type="text" placeholder="e.g. 12C MARSILING LANE #25-75 SINGAPORE 733012">
+      <div class="muted" style="font-size:13px;margin-top:3px">Filled in from the PDF. Check it and add the postal code.</div>
+      <button class="big green" id="startBtn" disabled>Start drawing ▶</button>
+      <div id="startMsg" class="muted" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+<div id="branchBox"><div class="note" id="branchNote"></div><button id="branchBtn">🌿 Branch out</button></div>
+<div id="info"></div>
+<div id="bottom"></div>
+
+<script type="module">
+import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+import { COLD, HOT, SYM, f2, ptsAttr, txt, bowtie, checkValve, breakMark } from './pub-symbols.js';
+import { getJob, putJob, levelOf, notify } from './pub-store.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const STORE = 'ew_pub_drawing_v4';
+// AI clean-up service (keeps the OpenRouter key off the phone). Local dev: proxy on port 8766.
+const LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+const CLEAN_URL = new URLSearchParams(location.search).get('api')
+  || (LOCAL ? `http://${location.hostname}:8766/clean` : 'https://n8n-jpnq.srv1784919.hstgr.cloud/webhook/everyworks-pub-plan-clean');
+const AI_PX = 1150;        // longest side of the picture sent to the AI
+const AI_MIN_MATCH = 0.95; // share of AI lines that must sit on an original line
+const HOT_GAP = 3.2;
+const HTR_R = 3.3*SYM, HTR_VALVES = [[7.2,'c'],[11.8,'c'],[16.8,'g']], HTR_NEED = 20;   // from the heater centre
+const MTR_PARTS = { b1:3.5, m:9.84, b2:16.2, end:20.5, len:21.3 };                     // from the pipe side   // SYM: valve / meter / heater symbols 30% bigger than the first sample sizes      // red line sits this far (pt) inside from the wall / blue line
+const PAIR_GAP = 2.4;
+const GV_LEN = 11;           // gate valve line from the pipe to the ≈ mark     // blue and red feeds into the same fixture sit side by side
+
+const PIN = {
+  WC:  { label:'WC', name:'toilet',       fill:'#ffffff', stroke:'#1565c0' },
+  WB:  { label:'WB', name:'basin',        fill:'#ffffff', stroke:'#6a1b9a' },
+  SH:  { label:'SH', name:'shower',       fill:'#ffffff', stroke:'#00838f' },
+  MTR: { label:'M',  name:'water meter',  fill:'#1565c0', stroke:'#0d47a1' },
+  GV:  { label:'V',  name:'stopcock',     fill:'#ffb300', stroke:'#8d6e00' },
+  HTR: { label:'H',  name:'water heater', fill:'#d93025', stroke:'#8e1b14' },
+};
+const SPOTS = [
+  { t:'MTR', name:'Meter',    single:true, hint:'Tap where the WATER METER is.' },
+  { t:'GV',  name:'Stopcock', single:true, hint:'Tap where the main STOPCOCK / gate valve is (usually kitchen).' },
+  { t:'SH',  name:'Showers',               hint:'Tap EVERY shower mixer. Tap a shower again to remove it.' },
+  { t:'HTR', name:'Heater',   single:true, hint:'Tap where the STORAGE WATER HEATER is.' },
+  { t:'WC',  name:'Toilets',  auto:true,   hint:'Found from the floor plan. Tap one to remove it, tap an empty spot to add one.' },
+  { t:'WB',  name:'Basins',   auto:true,   hint:'Found from the floor plan. Tap one to remove it, tap an empty spot to add one.' },
+];
+const ORIGIN = { cold:'MTR', hot:'HTR' };
+const FEEDABLE = { cold:['WC','WB','SH','GV'], hot:['WB','SH'] };   // heater is always fed, not chosen
+
+// letter shapes of the HDB plan font for the words "RAMP" and "UP" (horizontal and vertical)
+const RAMP_SIGS = {"H":["0:0 0:2 0:4 1:0 1:2 2:0 2:1 2:2 2:4|0:3 0:4 1:0 2:3 2:4|0:0 0:4 1:4 2:0 2:4|0:0 0:2 0:4 1:0 1:2 2:0 2:1 2:2","0:0 0:3 0:4 1:4 2:0 2:3 2:4|0:0 0:2 0:4 1:0 1:2 2:0 2:1 2:2"],"V":["0:0 0:1 0:2 1:0 2:0 2:1 2:2 4:0 4:2|0:1 3:0 3:2 4:0 4:2|0:0 0:2 4:0 4:1 4:2|0:0 0:1 0:2 1:0 2:0 2:1 2:2 4:2","0:0 0:2 3:0 3:2 4:0 4:1 4:2|0:0 0:1 0:2 1:0 2:0 2:1 2:2 4:2"]};
+
+let S = null;              // job state (saved)
+let P = [];                // vector paths of the PDF page (page coords, y down)
+let walls = [];            // axis-aligned wall lines for snapping
+let cam = { tx:0, ty:0, k:1 };
+let aiBusy = false;
+let pdfPage = null;        // pdf.js page, kept to render the picture sent to the AI
+let hist = [];             // undo snapshots (pipes phase)
+
+function newState() {
+  return { v:3, job:{ no:'', postal:'', date:new Date().toISOString().slice(0,10), block:'', unit:'', street:'', hdb_type:'', heater_model:'', job_type:'REPLACEMENT OF STORAGE WATER HEATER' },
+           pdfB64:'', crop:null, rot:0, ai:null, aiMatch:null, aiErased:0, aiErr:'', pins:[], pipes:[], feed:{ cold:[], hot:[] }, phase:'start', sel:'MTR', kind:'cold', active:{ cold:null, hot:null }, branch:false,
+           size:{ cold:22, hot:15 }, mat:'CU', seq:1 };
+}
+let saveT=null;
+const save = () => { if (!S || !S.job.no || !S.pdfB64) return; clearTimeout(saveT);
+  saveT=setTimeout(()=>putJob(S.job.no, { address:addressLine(), state:JSON.parse(JSON.stringify(S)) }).then(()=>notify('saved', S.job.no)).catch(e=>toast('Could not save on this device: '+e.message)), 250); };
+const nid = p => p + (S.seq++);
+const pinOf = t => S.pins.find(p => p.type===t);
+const pinById = id => S.pins.find(p => p.id===id);
+
+let toastT;
+function toast(msg, ms=2400) { const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none', ms); }
+
+// ---------- PDF ----------
+function b64FromBuf(buf) { let s=''; const u=new Uint8Array(buf); for (let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null, u.subarray(i,i+0x8000)); return btoa(s); }
+function bufFromB64(b) { const s=atob(b); const u=new Uint8Array(s.length); for (let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+
+async function loadPdf(bytes, fresh) {
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+  const page = await doc.getPage(1); pdfPage = page;
+  const vp = page.getViewport({ scale:1 });
+  P = extractPaths(await page.getOperatorList(), vp.transform);   // vp.transform also applies the page's own rotation
+  const { drop, words } = cleanPlan(P, RAMP_SIGS, true);
+  P.forEach((p,i) => p.keep = !drop.has(i) && !p.white);
+  bathTags = findBathNumbers(P, words);
+  walls = wallSegments(P.filter(p=>p.keep));
+  if (fresh) {
+    const txt = (await page.getTextContent()).items.map(i=>i.str).join(' ');
+    const m = (re) => (txt.match(re)||[])[1]?.trim() || '';
+    S.job.block = m(/Block\s*:\s*(\S+)/i);
+    S.job.unit = m(/Unit No\s*:\s*(\S+)/i);
+    S.job.street = m(/Street Name\s*:\s*(.+?)(?:Floor Plan|HOUSING|Date|$)/i);
+    S.crop = planCrop(P.filter(p=>p.keep), vp.width, vp.height);
+    S.pins = detectFixtures(P).map(f => ({ id:nid('P'), type:f.type, x:f.x, y:f.y, ...(f.bx!=null?{bx:f.bx,by:f.by}:{}), auto:true }));
+  }
+  $('planG').innerHTML = planMarkup();
+}
+
+// pdf.js v4 operator list -> paths in page space (y down). sub = flattened points (curves sampled), d = exact SVG path
+function extractPaths(ol, T) {
+  const O = pdfjsLib.OPS, out = []; let ctm=[1,0,0,1,0,0], fill='0,0,0'; const st=[]; let cur=null;
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  const ap=(x,y)=>{ const u=ctm[0]*x+ctm[2]*y+ctm[4], v=ctm[1]*x+ctm[3]*y+ctm[5]; return [T[0]*u+T[2]*v+T[4], T[1]*u+T[3]*v+T[5]]; };
+  const f2=p=>p[0].toFixed(2)+','+p[1].toFixed(2);
+  const col=a=>{ if (typeof a[0]==='string') { const h=a[0].replace('#',''); return [0,2,4].map(i=>parseInt(h.substr(i,2),16)).join(','); } return [a[0],a[1],a[2]].map(Number).join(','); };
+  for (let i=0;i<ol.fnArray.length;i++) {
+    const f=ol.fnArray[i], a=ol.argsArray[i];
+    if (f===O.save) st.push([ctm.slice(), fill]);
+    else if (f===O.restore) { const s=st.pop(); if (s) [ctm,fill]=s; else ctm=[1,0,0,1,0,0]; }
+    else if (f===O.transform) ctm=mul(ctm,a);
+    else if (f===O.setFillRGBColor) fill=col(a);
+    else if (f===O.constructPath) {
+      const [ops,c]=a; let k=0; const sub=[]; let s=null, nL=0, nC=0, d='';
+      for (const op of ops) {
+        if (op===O.moveTo) { const p=ap(c[k],c[k+1]); s=[p]; sub.push(s); d+='M'+f2(p); k+=2; }
+        else if (op===O.lineTo) { const p=ap(c[k],c[k+1]); if (!s) { s=[p]; sub.push(s); } else s.push(p); d+='L'+f2(p); nL++; k+=2; }
+        else if (op===O.curveTo) { const p0=s[s.length-1], p1=ap(c[k],c[k+1]), p2=ap(c[k+2],c[k+3]), p3=ap(c[k+4],c[k+5]);
+          for (let t=1;t<=6;t++) { const u=t/6, v=1-u; s.push([v*v*v*p0[0]+3*v*v*u*p1[0]+3*v*u*u*p2[0]+u*u*u*p3[0], v*v*v*p0[1]+3*v*v*u*p1[1]+3*v*u*u*p2[1]+u*u*u*p3[1]]); }
+          d+='C'+f2(p1)+' '+f2(p2)+' '+f2(p3); nC++; k+=6; }
+        else if (op===O.curveTo2||op===O.curveTo3) { const p=ap(c[k+2],c[k+3]); s.push(p); d+='L'+f2(p); nC++; k+=4; }
+        else if (op===O.closePath) { if (s) s.push(s[0]); d+='Z'; }
+        else if (op===O.rectangle) { const [x,y,w,h]=c.slice(k,k+4); k+=4; const q=[ap(x,y),ap(x+w,y),ap(x+w,y+h),ap(x,y+h)]; s=[...q, q[0]]; sub.push(s); d+='M'+q.map(f2).join('L')+'Z'; nL+=4; }
+      }
+      const pts=sub.flat(); if (!pts.length) continue;
+      const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+      cur={ bb:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)], nL, nC, sub, d, paint:'' }; out.push(cur);
+    } else if (cur && (f===O.stroke||f===O.closeStroke)) { cur.paint='S'; cur=null; }
+    else if (cur && (f===O.fill||f===O.eoFill||f===O.fillStroke||f===O.eoFillStroke)) { cur.paint='F'; cur.white = fill==='255,255,255'; cur=null; }
+  }
+  return out.filter(p=>p.paint);
+}
+
+// ---------- clean floor plan: drop dimension lines + numbers, "RAMP UP" notes ----------
+const ptsOfSig=s=>s.split(' ').map(t=>t.split(':').map(Number));
+const near1=(A,B)=>A.every(a=>B.some(b=>Math.abs(a[0]-b[0])<=1&&Math.abs(a[1]-b[1])<=1));
+const charLike=(a,b)=>{ const A=ptsOfSig(a),B=ptsOfSig(b); return near1(A,B)&&near1(B,A); };
+const wordLike=(a,b)=>a.length===b.length && a.every((s,i)=>charLike(s,b[i]));
+function charSig(P, c, h) {
+  const pts = c.ps.flatMap(i => P[i].sub.flat());
+  return pts.map(([x,y]) => Math.round((x-c.bb[0])/h*4)+':'+Math.round((y-c.bb[1])/h*4)).sort().filter((s,i,a)=>s!==a[i-1]).join(' ');
+}
+function cleanPlan(P, rampSigs, allText) {
+  const W=b=>b[2]-b[0], H=b=>b[3]-b[1];
+  const drop = new Set();
+  // 1. dimension dots = clusters of tiny filled triangles
+  const blobs=[];
+  P.forEach((p,i)=>{ if (p.paint==='F' && W(p.bb)<2 && H(p.bb)<2) { drop.add(i); const b=blobs.find(b=>p.bb[0]<=b[2]+0.2&&b[0]<=p.bb[2]+0.2&&p.bb[1]<=b[3]+0.2&&b[1]<=p.bb[3]+0.2);
+    if (b) { b[0]=Math.min(b[0],p.bb[0]); b[1]=Math.min(b[1],p.bb[1]); b[2]=Math.max(b[2],p.bb[2]); b[3]=Math.max(b[3],p.bb[3]); } else blobs.push(p.bb.slice()); } });
+  const dots=blobs.map(b=>[(b[0]+b[2])/2,(b[1]+b[3])/2]);
+  // 2. dimension / extension lines = straight lines touching a dot, plus the pieces continuing them in line
+  const segD=(a,b,q)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1;const t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L));return Math.hypot(a[0]+t*dx-q[0],a[1]+t*dy-q[1]);};
+  const lines=[]; P.forEach((p,i)=>{ if (p.paint==='S'&&!p.nC&&p.sub.length===1&&p.sub[0].length===2) lines.push(i); });
+  const dimEnds=[];
+  const take=i=>{ drop.add(i); const [a,b]=P[i].sub[0]; dimEnds.push({a,b}); };
+  lines.forEach(i=>{ const [a,b]=P[i].sub[0]; if (dots.some(d=>segD(a,b,d)<1.7)) take(i); });
+  const col=(a,b,c,d)=>{ const h1=Math.abs(a[1]-b[1])<0.2, h2=Math.abs(c[1]-d[1])<0.2, v1=Math.abs(a[0]-b[0])<0.2, v2=Math.abs(c[0]-d[0])<0.2;
+    return (h1&&h2&&Math.abs(a[1]-c[1])<0.2) || (v1&&v2&&Math.abs(a[0]-c[0])<0.2); };
+  for (let grew=true; grew;) { grew=false;
+    for (const i of lines) { if (drop.has(i)) continue; const [a,b]=P[i].sub[0];
+      if (dimEnds.some(e=>col(a,b,e.a,e.b) && [e.a,e.b].some(q=>Math.hypot(q[0]-a[0],q[1]-a[1])<0.2||Math.hypot(q[0]-b[0],q[1]-b[1])<0.2))) { take(i); grew=true; } } }
+  // 3. text: small strokes -> characters (touching) -> words (close together)
+  // toilet-bowl halves are letter-sized: never treat them as text
+  const wcHalf=p=>p.nC===0 && p.nL===6 && Math.abs(Math.min(W(p.bb),H(p.bb))-3.3)<=0.7 && Math.abs(Math.max(W(p.bb),H(p.bb))-6.3)<=0.9;
+  // short lines joined to a longer drawing line (e.g. the ends of a basin) are drawing, not letters
+  const cell=q=>[Math.round(q[0]*4), Math.round(q[1]*4)], anchors=new Set();
+  P.forEach((p,i)=>{ if (p.paint==='S' && !drop.has(i) && Math.max(W(p.bb),H(p.bb))>6.5) for (const sp of p.sub) for (const q of sp) anchors.add(cell(q).join(':')); });
+  const touches=p=>p.sub.some(sp=>[sp[0], sp[sp.length-1]].some(q=>{ const [x,y]=cell(q); for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) if (anchors.has((x+a)+':'+(y+b))) return true; return false; }));
+  const fx=detectFixtures(P), nearFx=p=>fx.some(f=>Math.hypot((p.bb[0]+p.bb[2])/2-f.x,(p.bb[1]+p.bb[3])/2-f.y)<12);
+  const joinedSet=new Set();   // grows along chains of joined short pieces (only at toilets / basins)
+  for (let grew=true; grew;) { grew=false;
+    P.forEach((p,i)=>{ if (p.paint!=='S' || drop.has(i) || joinedSet.has(i) || Math.max(W(p.bb),H(p.bb))>6.5 || Math.min(W(p.bb),H(p.bb))>=1 || p.nC || !nearFx(p) || !touches(p)) return;
+      joinedSet.add(i); grew=true; for (const sp of p.sub) for (const q of sp) anchors.add(cell(q).join(':')); }); }
+  const small=[]; P.forEach((p,i)=>{ if (p.paint==='S' && !drop.has(i) && Math.max(W(p.bb),H(p.bb))<=6.5 && !wcHalf(p) && !joinedSet.has(i)) small.push(i); });
+  const uf=n=>{const par=[...Array(n).keys()];const fd=i=>par[i]===i?i:(par[i]=fd(par[i]));return {fd,un:(a,b)=>{par[fd(a)]=fd(b);}};};
+  const gap=(a,b)=>Math.max(a[0]-b[2],b[0]-a[2],a[1]-b[3],b[1]-a[3]);
+  const box=bs=>[Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))];
+  let u=uf(small.length);
+  for (let i=0;i<small.length;i++) for (let j=i+1;j<small.length;j++) if (gap(P[small[i]].bb,P[small[j]].bb)<0.15) u.un(i,j);
+  const cm={}; small.forEach((pi,i)=>(cm[u.fd(i)]=cm[u.fd(i)]||[]).push(pi));
+  const chars=Object.values(cm).map(ps=>({ ps, bb:box(ps.map(i=>P[i].bb)) }));
+  u=uf(chars.length);
+  for (let i=0;i<chars.length;i++) for (let j=i+1;j<chars.length;j++) if (gap(chars[i].bb,chars[j].bb)<2.7) u.un(i,j);
+  const wm={}; chars.forEach((c,i)=>(wm[u.fd(i)]=wm[u.fd(i)]||[]).push(c));
+  const words=Object.values(wm).filter(cs=>cs.length>1).map(cs=>{ const bb=box(cs.map(c=>c.bb)), vert=H(bb)>W(bb);
+    const h=vert?W(bb):H(bb); cs.sort((a,b)=>vert?b.bb[1]-a.bb[1]:a.bb[0]-b.bb[0]); return { cs, bb, vert, h }; });
+  const text=words.filter(w=>w.h>3.5 && w.h<9 && w.cs.every(c=>(w.vert?W(c.bb):H(c.bb))<=w.h+0.05));
+  for (const w of text) {
+    w.sig = w.cs.map(c=>charSig(P,c,w.h));
+    const cx=(w.bb[0]+w.bb[2])/2, cy=(w.bb[1]+w.bb[3])/2;
+    if (w.h<5.6) {   // dimension number: small text right beside a removed dimension line that runs past it
+      const ax=w.vert?1:0, px=1-ax, c=[cx,cy], lo=w.bb[px], hi=w.bb[px+2];
+      if (dimEnds.some(e=>Math.abs(e.a[px]-e.b[px])<0.2 && Math.min(Math.abs(e.a[px]-lo),Math.abs(e.a[px]-hi))<3.5
+          && Math.min(e.a[ax],e.b[ax])-1<=c[ax] && Math.max(e.a[ax],e.b[ax])+1>=c[ax])) w.kind='dim';
+    }
+    if (!w.kind && rampSigs && w.h<5.6 && (rampSigs[w.vert?'V':'H']||[]).some(t=>wordLike(t.split('|'), w.sig))) w.kind='ramp';
+    if (!w.kind && allText) w.kind='label';   // room names and notes
+  }
+  for (const w of text) if (w.kind) w.cs.forEach(c=>c.ps.forEach(i=>drop.add(i)));
+  // stray small characters next to removed text (e.g. the "1" of "1100", the "50" of "UP 50")
+  const kept=new Set(text.filter(w=>!w.kind).flatMap(w=>w.cs));
+  const gone=text.filter(w=>w.kind);
+  for (const c of chars) { if (c.ps.every(i=>drop.has(i)) || Math.max(W(c.bb),H(c.bb))>(allText?7:5.3)) continue;
+    const glyph = Math.min(W(c.bb),H(c.bb))>=1;
+    if (gone.some(w=>gap(w.bb,c.bb)<4 && (!kept.has(c) || (w.kind==='ramp' && glyph)))) c.ps.forEach(i=>drop.add(i)); }
+  if (allText) {   // lone digits ("BEDROOM 2") and slashes ("BATH/", "LIVING/DINING") beside a removed label
+    const labels=gone.filter(w=>w.kind==='label');
+    P.forEach((p,i)=>{ if (drop.has(i) || p.paint!=='S' || wcHalf(p) || joinedSet.has(i)) return;
+      const m=Math.max(W(p.bb),H(p.bb)); if (m>11) return;
+      const diag = !p.nC && p.sub.length===1 && p.sub[0].length===2 && W(p.bb)>0.5 && H(p.bb)>0.5;
+      const lim = diag ? 3 : (m<=7 ? 8 : -1);
+      if (lim>0 && labels.some(w=>gap(w.bb,p.bb)<lim)) drop.add(i); });
+  }
+  return { drop, dots, words:text };
+}
+
+function planMarkup() {
+  const c=S.crop;
+  if (S.ai) return `<image href="${S.ai}" x="${f2(c.x)}" y="${f2(c.y)}" width="${f2(c.w)}" height="${f2(c.h)}" preserveAspectRatio="none"/>`;
+  return vectorMarkup();
+}
+function vectorMarkup(fillCol='#7f7f7f') {
+  const c=S.crop, inC=p=>p.bb[2]>=c.x && p.bb[0]<=c.x+c.w && p.bb[3]>=c.y && p.bb[1]<=c.y+c.h;
+  const keep=P.filter(p=>p.keep && inC(p));
+  const fills=keep.filter(p=>p.paint==='F').map(p=>p.d).join('');
+  const strokes=keep.filter(p=>p.paint==='S').map(p=>p.d).join('');
+  return `<path d="${fills}" fill="${fillCol}" stroke="${fillCol}" stroke-width="0.15"/><path d="${strokes}" fill="none" stroke="#000" stroke-width="0.3" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+// the floor plan = the biggest connected cluster of drawing (titles, title block, notes are separate clusters)
+function planCrop(K, W, H) {
+  const g=6, nx=Math.ceil(W/g)+1, ny=Math.ceil(H/g)+1, ink=new Float32Array(nx*ny), sub=[];
+  for (const p of K) { const w=p.bb[2]-p.bb[0], h=p.bb[3]-p.bb[1]; if (w>W*0.9 && h>H*0.9) continue;   // page border
+    for (const sp of p.sub) for (let i=1;i<sp.length;i++) { const a=sp[i-1], b=sp[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.ceil(L/g));
+      for (let t=0;t<=n;t++) { const x=a[0]+(b[0]-a[0])*t/n, y=a[1]+(b[1]-a[1])*t/n, cx=Math.floor(x/g), cy=Math.floor(y/g); if (cx>=0&&cy>=0&&cx<nx&&cy<ny) ink[cy*nx+cx]+=L/n; } } }
+  const seen=new Uint8Array(nx*ny); let best=null;
+  for (let i=0;i<nx*ny;i++) { if (!ink[i] || seen[i]) continue;
+    const st=[i], c={ x0:1e9, y0:1e9, x1:-1e9, y1:-1e9, ink:0 }; seen[i]=1;
+    while (st.length) { const j=st.pop(), cx=j%nx, cy=(j-cx)/nx; c.ink+=ink[j]; c.x0=Math.min(c.x0,cx); c.y0=Math.min(c.y0,cy); c.x1=Math.max(c.x1,cx); c.y1=Math.max(c.y1,cy);
+      for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++) { const X=cx+dx, Y=cy+dy, k=Y*nx+X; if (X>=0&&Y>=0&&X<nx&&Y<ny&&ink[k]&&!seen[k]) { seen[k]=1; st.push(k); } } }
+    if (!best || c.ink>best.ink) best=c; }
+  if (!best) return { x:0, y:0, w:W, h:H };
+  const m=8, x0=Math.max(0,best.x0*g-m), y0=Math.max(0,best.y0*g-m), x1=Math.min(W,(best.x1+1)*g+m), y1=Math.min(H,(best.y1+1)*g+m);
+  return { x:x0, y:y0, w:x1-x0, h:y1-y0 };
+}
+
+// HDB CAD symbols: WC bowl = two mirrored 6-line halves (~3.3 x 6.3 pt) above a ~9.2 pt base;
+// wash basin = one arc (1 curve + 2 lines) ~4.2 x 12.9 pt. Sizes are for 1:100 on A4.
+function detectFixtures(P) {
+  const sz = p => { const w=p.bb[2]-p.bb[0], h=p.bb[3]-p.bb[1]; return { a:Math.min(w,h), b:Math.max(w,h), cx:(p.bb[0]+p.bb[2])/2, cy:(p.bb[1]+p.bb[3])/2 }; };
+  const near = (v,t,tol) => Math.abs(v-t) <= tol;
+  const strokes = P.filter(p => p.paint==='S');
+  const res = [];
+  const halves = strokes.filter(p => p.nC===0 && p.nL===6 && near(sz(p).a,3.3,0.7) && near(sz(p).b,6.3,0.9)).map(sz);
+  const bases = strokes.filter(p => p.nC===0 && p.nL===4 && near(sz(p).b,9.2,1.5) && sz(p).a < 1.5).map(sz);
+  const used = new Set();
+  halves.forEach((h,i) => {
+    if (used.has(i)) return;
+    let best=-1, bd=1e9;
+    halves.forEach((g,j) => { if (j===i||used.has(j)) return; const d=Math.hypot(g.cx-h.cx,g.cy-h.cy); if (d>4 && d<10 && d<bd) { bd=d; best=j; } });
+    if (best<0) return;
+    const mx=(h.cx+halves[best].cx)/2, my=(h.cy+halves[best].cy)/2;
+    const base = bases.find(b => Math.hypot(b.cx-mx,b.cy-my) < 16);
+    if (!base) return;
+    used.add(i); used.add(best);
+    res.push({ type:'WC', x:(mx+base.cx)/2, y:(my+base.cy)/2, bx:mx, by:my });
+  });
+  strokes.filter(p => p.nC===1 && p.nL===2 && near(sz(p).a,4.2,1.2) && near(sz(p).b,12.9,2.5)).forEach(p => {
+    const s=sz(p); res.push({ type:'WB', x:s.cx, y:s.cy });
+  });
+  return res;
+}
+
+function wallSegments(K) {
+  const out=[];
+  for (const p of K) for (const s of p.sub) for (let i=1;i<s.length;i++) {
+    const a=s[i-1], b=s[i], len=Math.hypot(b[0]-a[0], b[1]-a[1]);
+    if (len < 8) continue;
+    if (Math.abs(a[0]-b[0]) < 0.3 || Math.abs(a[1]-b[1]) < 0.3) out.push([a,b]);
+  }
+  return out;
+}
+function snapToWall(x, y, tolPt) {
+  let best=null, bd=tolPt;
+  for (const [a,b] of walls) {
+    const dx=b[0]-a[0], dy=b[1]-a[1], L=dx*dx+dy*dy;
+    const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L));
+    const px=a[0]+t*dx, py=a[1]+t*dy, d=Math.hypot(px-x,py-y);
+    if (d<bd) { bd=d; best=[px,py]; }
+  }
+  return best || [x,y];
+}
+
+// ---------- geometry helpers for axis-aligned pipe lines ----------
+const E=0.05;
+function segsOf(pts) {
+  const out=[];
+  for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], h=Math.abs(a[1]-b[1])<=Math.abs(a[0]-b[0]);
+    out.push({ h, c:h?(a[1]+b[1])/2:(a[0]+b[0])/2, lo:Math.min(h?a[0]:a[1],h?b[0]:b[1]), hi:Math.max(h?a[0]:a[1],h?b[0]:b[1]) }); }
+  return out;
+}
+function cleanPts(pts, keep=[]) {
+  let out=pts.filter((q,i)=>!i || Math.hypot(q[0]-pts[i-1][0], q[1]-pts[i-1][1])>E);
+  const kept=q=>keep.some(k=>Math.hypot(k[0]-q[0],k[1]-q[1])<0.6);
+  for (let changed=true; changed;) { changed=false;
+    for (let i=1;i<out.length-1;i++) { const a=out[i-1], q=out[i], b=out[i+1];
+      if (kept(q) && (a[0]-q[0])*(b[0]-q[0])+(a[1]-q[1])*(b[1]-q[1])>E) continue;   // tapped dead-end: keep
+      if ((Math.abs(a[0]-q[0])<E && Math.abs(b[0]-q[0])<E) || (Math.abs(a[1]-q[1])<E && Math.abs(b[1]-q[1])<E)) { out.splice(i,1); changed=true; break; } } }
+  return out;
+}
+// put the line back together after each run has been moved sideways (first point = fixed anchor)
+function rebuild(pts, segs, keep=[]) {
+  if (!segs.length) return pts;
+  const a=pts[0], out=[a.slice()], f=segs[0];
+  if (f.h && Math.abs(a[1]-f.c)>E) out.push([a[0], f.c]);
+  if (!f.h && Math.abs(a[0]-f.c)>E) out.push([f.c, a[1]]);
+  for (let i=1;i<segs.length;i++) { const p=segs[i-1], q=segs[i], j=pts[i];
+    if (p.h!==q.h) out.push(p.h?[q.c,p.c]:[p.c,q.c]);
+    else { out.push(p.h?[j[0],p.c]:[p.c,j[1]]); if (Math.abs(p.c-q.c)>E) out.push(q.h?[j[0],q.c]:[q.c,j[1]]); } }
+  const l=segs[segs.length-1], e=pts[pts.length-1];
+  out.push(l.h?[e[0],l.c]:[l.c,e[1]]);
+  return cleanPts(out, keep);
+}
+// nearest wall line parallel to a run that covers most of it (wall pieces at the same line add up)
+function wallFor(s, tol) {
+  const len=s.hi-s.lo, by=new Map();
+  for (const [a,b] of walls) {
+    const h=Math.abs(a[1]-b[1])<0.3; if (h!==s.h) continue;
+    const c=h?a[1]:a[0]; if (Math.abs(c-s.c)>=tol) continue;
+    const lo=Math.min(h?a[0]:a[1],h?b[0]:b[1]), hi=Math.max(h?a[0]:a[1],h?b[0]:b[1]);
+    const ov=Math.min(hi,s.hi)-Math.max(lo,s.lo); if (ov<=0) continue;
+    const key=c.toFixed(1), e=by.get(key)||{ c, ov:0 }; e.ov+=ov; by.set(key,e);
+  }
+  let best=null, bd=tol;
+  for (const e of by.values()) { if (e.ov < Math.max(1, len*0.45)) continue; const d=Math.abs(e.c-s.c); if (d<bd) { bd=d; best=e.c; } }
+  return best;
+}
+// a run that passes through a spot the technician tapped stays exactly there (never slid onto another wall)
+const onSeg = (s, q) => Math.abs((s.h?q[1]:q[0])-s.c) < 0.6 && (s.h?q[0]:q[1]) >= s.lo-E && (s.h?q[0]:q[1]) <= s.hi+E;
+function alignToWalls(pts, taps=[]) {
+  if (pts.length<2) return pts;
+  const segs=segsOf(pts);
+  for (const s of segs) {
+    const t=taps.find(q=>onSeg(s,q));
+    if (t) { s.c = s.h ? t[1] : t[0]; continue; }
+    if (s.hi-s.lo<2) continue; const w=wallFor(s, 6); if (w!=null) s.c=w; }
+  return rebuild(pts, segs, taps);
+}
+function projectOnPts(pts, q) {
+  let best=q, bd=1e9;
+  for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], dx=b[0]-a[0], dy=b[1]-a[1], L=dx*dx+dy*dy||1, t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L)), p=[a[0]+t*dx,a[1]+t*dy], d=Math.hypot(p[0]-q[0],p[1]-q[1]); if (d<bd) { bd=d; best=p; } }
+  return best;
+}
+// corner between two tapped spots: prefer the one whose two legs run along walls
+function elbow(a, b, prev) {
+  const e1=[b[0],a[1]], e2=[a[0],b[1]];
+  const back=e=>prev && ((e[0]-a[0])*(a[0]-prev[0])+(e[1]-a[1])*(a[1]-prev[1]) < -E) ? 1000 : 0;
+  const onWall=(p,q)=>{ const s=segsOf([p,q])[0]; return s.hi-s.lo<1 || wallFor(s, 0.8)!=null ? 1 : 0; };
+  const d=(e)=>{ const s=snapToWall(e[0],e[1],6); return Math.hypot(s[0]-e[0],s[1]-e[1]) - 100*(onWall(a,e)+onWall(e,b)) + back(e); };
+  return d(e1) <= d(e2) ? e1 : e2;
+}
+// keep every line of one colour stuck to the walls, branches stuck to their parent line
+function alignKind(kind) {
+  for (const p of S.pipes.filter(q=>q.kind===kind)) {
+    if (p.from && p.from.pipe) { const par=S.pipes.find(q=>q.id===p.from.pipe); if (par) p.pts[0]=projectOnPts(par.pts, p.pts[0]); }
+    if (p.pts.length>1) p.pts=alignToWalls(p.pts, p.taps||[]);
+  }
+}
+
+// ---------- rooms (bathroom of each fixture = nearest toilet) ----------
+// The HDB plan labels each bathroom "BATH/ WC 1", "BATH/ WC 2" (drawn as shapes, not text).
+// The digit is a lone stroke just right of the 2-letter word "WC": a narrow one is "1", a wide one another digit.
+let bathTags = [];
+function findBathNumbers(P, words) {
+  const tags=[];
+  for (const w of words.filter(w=>w.kind==='label' && !w.vert && (w.cs.length===2 || w.cs.length===4))) {
+    const h=w.h, top=w.bb[1], right=w.bb[2];
+    const dg=P.filter(p=>p.paint==='S' && Math.abs((p.bb[3]-p.bb[1])-h)<0.5 && Math.abs(p.bb[1]-top)<0.5
+      && p.bb[0]-right>0.3 && p.bb[0]-right<4.5 && p.bb[2]-p.bb[0]<4.2 && !w.cs.some(c=>c.ps.includes(P.indexOf(p))));
+    if (dg.length!==1) continue;
+    const d=dg[0], wid=d.bb[2]-d.bb[0];
+    tags.push({ x:(w.bb[0]+d.bb[2])/2, y:(w.bb[1]+w.bb[3])/2, n: wid<1.8 ? 1 : null });
+  }
+  return tags;
+}
+function assignRooms() {
+  const wcs = S.pins.filter(p=>p.type==='WC').sort((a,b)=>a.x-b.x||a.y-b.y);
+  wcs.forEach((w,i)=> w.room='BATH '+(i+1));   // fallback: left to right
+  if (bathTags.length) {   // the plan's own numbers: each toilet takes the nearest label, closest pairs first
+    const pairs=[]; wcs.forEach(w=>bathTags.forEach(t=>{ const d=Math.hypot(t.x-w.x,t.y-w.y); if (d<60) pairs.push({w,t,d}); }));
+    pairs.sort((a,b)=>a.d-b.d); const usedW=new Set(), usedT=new Set(), got=new Map();
+    for (const {w,t} of pairs) if (!usedW.has(w) && !usedT.has(t)) { usedW.add(w); usedT.add(t); got.set(w,t); }
+    if (got.size===wcs.length) {
+      const ones=[...got.values()].filter(t=>t.n===1).length;
+      if (ones===1) {   // "1" read for sure; the wide digits are numbered 2, 3 … left to right
+        let k=2; wcs.forEach(w=>{ w.room = got.get(w).n===1 ? 'BATH 1' : 'BATH '+(k++); });
+      }
+    }
+  }
+  for (const p of S.pins) {
+    if (p.type==='WC') continue;
+    if (p.type==='MTR' || p.type==='GV') { p.room='KITCHEN/YARD'; continue; }
+    let best=null, bd=1e9; for (const w of wcs) { const d=Math.hypot(w.x-p.x,w.y-p.y); if (d<bd) { bd=d; best=w; } }
+    p.room = best ? best.room : '';
+  }
+}
+
+// ---------- AI clean-up (step 1) ----------
+const refreshPlan = () => { $('planG').innerHTML = planMarkup(); };
+async function cropPicture() {   // raw HDB plan, cropped to the drawing, as a canvas
+  const c=S.crop, k=AI_PX/Math.max(c.w,c.h);
+  const vp=pdfPage.getViewport({ scale:k, offsetX:-c.x*k, offsetY:-c.y*k });
+  const cv=document.createElement('canvas'); cv.width=Math.round(c.w*k); cv.height=Math.round(c.h*k);
+  const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height);
+  await pdfPage.render({ canvasContext:g, viewport:vp }).promise;
+  return cv;
+}
+const loadImg = src => new Promise((ok, bad) => { const i=new Image(); i.onload=()=>ok(i); i.onerror=bad; i.src=src; });
+function pixels(img, W, H) {
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d', { willReadFrequently:true });
+  g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.drawImage(img,0,0,W,H); return g.getImageData(0,0,W,H);
+}
+function dilate(m, W, H, R) {   // square dilation, separable
+  const t=new Uint8Array(W*H), o=new Uint8Array(W*H);
+  for (let y=0;y<H;y++) { let last=-1e9; for (let x=0;x<W;x++) { if (m[y*W+x]) last=x; t[y*W+x]=x-last<=R; } last=1e9; for (let x=W-1;x>=0;x--) { if (m[y*W+x]) last=x; if (last-x<=R) t[y*W+x]=1; } }
+  for (let x=0;x<W;x++) { let last=-1e9; for (let y=0;y<H;y++) { if (t[y*W+x]) last=y; o[y*W+x]=y-last<=R; } last=1e9; for (let y=H-1;y>=0;y--) { if (t[y*W+x]) last=y; if (last-y<=R) o[y*W+x]=1; } }
+  return o;
+}
+// share of the AI's dark pixels that lie within 3 px of a dark pixel of the original (catches moved / redrawn plans)
+function lineMatch(orig, ai) {
+  const W=orig.width, H=orig.height, a=pixels(orig,W,H).data, b=pixels(ai,W,H).data, m=new Uint8Array(W*H);
+  for (let i=0;i<W*H;i++) m[i]=a[i*4]<128;
+  const d=dilate(m,W,H,3); let n=0, ok=0;
+  for (let i=0;i<W*H;i++) if (b[i*4]<128) { n++; if (d[i]) ok++; }
+  return n ? ok/n : 0;
+}
+// HDB lines without text, drawn at W x H: walls red, lines black (used to check the AI picture)
+async function refPicture(W, H, body=vectorMarkup('#ff0000')) {
+  const c=S.crop, svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${c.x} ${c.y} ${c.w} ${c.h}" preserveAspectRatio="none"><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#fff"/>${body}</svg>`;
+  const u=URL.createObjectURL(new Blob([svg], { type:'image/svg+xml' }));
+  try { return pixels(await loadImg(u), W, H).data; } finally { URL.revokeObjectURL(u); }
+}
+// Tidy the AI picture: black lines on white; anything the AI drew that is not on an HDB line is erased
+// (no added icons / dashed lines); walls turned grey like the office drawings. Returns [dataURL, erased share].
+async function tidyAi(img) {
+  const k=Math.min(1, 2200/Math.max(img.width, img.height)), W=Math.round(img.width*k), H=Math.round(img.height*k);
+  const d=pixels(img,W,H), p=d.data, ref=await refPicture(W,H);
+  const line=new Uint8Array(W*H), wall=new Uint8Array(W*H);
+  for (let i=0;i<W*H;i++) { const r=ref[i*4], g=ref[i*4+1]; if (r<200 && g<200) line[i]=1; else if (r>150 && g<100) wall[i]=1; }
+  const R=Math.max(3, Math.round(W/450)), near=dilate(line.map((v,i)=>v||wall[i]),W,H,R), inWall=dilate(wall,W,H,1);
+  const val=new Uint8Array(W*H), aiDark=new Uint8Array(W*H);
+  for (let i=0;i<W*H;i++) { const l=0.3*p[i*4]+0.59*p[i*4+1]+0.11*p[i*4+2]; val[i]=l<90?0:l>190?255:Math.round((l-90)*2.55); aiDark[i]=val[i]<160; }
+  const aiNear=dilate(aiDark,W,H,R);
+  // put back only HDB lines the AI damaged in part; a line it took out whole (e.g. a dimension line) stays out
+  const c=S.crop, toPx=q=>[Math.round((q[0]-c.x)/c.w*W), Math.round((q[1]-c.y)/c.h*H)];
+  const mostlyKept=p=>{ let n=0, ok=0; for (const sp of p.sub) for (let i=1;i<sp.length;i++) { const a=toPx(sp[i-1]), b=toPx(sp[i]), m=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+      for (let t=0;t<=m;t++) { const x=Math.round(a[0]+(b[0]-a[0])*t/m), y=Math.round(a[1]+(b[1]-a[1])*t/m); if (x<0||y<0||x>=W||y>=H) continue; n++; if (aiNear[y*W+x]) ok++; } }
+    return n && ok/n>=0.5; };
+  const inC=p=>p.bb[2]>=c.x && p.bb[0]<=c.x+c.w && p.bb[3]>=c.y && p.bb[1]<=c.y+c.h;
+  const back=P.filter(p=>p.keep && p.paint==='S' && inC(p) && mostlyKept(p)).map(p=>p.d).join('');
+  const bk=await refPicture(W, H, `<path d="${back}" fill="none" stroke="#000" stroke-width="0.3"/>`), lineThick=dilate(Uint8Array.from({length:W*H},(_,i)=>bk[i*4]<200),W,H,1);
+  // solid black areas = walls (whatever way the PDF draws them): grey like the office drawings
+  const rr=Math.max(2, Math.round(W/500)), solid=dilate(dilate(aiDark.map(v=>!v),W,H,rr).map(v=>!v),W,H,rr);
+  // inside of a closed thin outline (a wall drawn as an outline): the AI may fill it solid
+  const thinClosed=P.filter(p=>p.keep && p.paint==='S' && inC(p) && Math.min(p.bb[2]-p.bb[0],p.bb[3]-p.bb[1])<15 && p.sub.some(sp=>sp.length>3 && Math.hypot(sp[0][0]-sp[sp.length-1][0],sp[0][1]-sp[sp.length-1][1])<0.5)).map(p=>p.d).join('');
+  const wf=await refPicture(W, H, `<path d="${thinClosed}" fill="#000" stroke="#000" stroke-width="0.3"/>`), wallIn=dilate(Uint8Array.from({length:W*H},(_,i)=>wf[i*4]<200),W,H,R);
+  let dark=0, erased=0;
+  for (let i=0;i<W*H;i++) {
+    let v=val[i];
+    if (v<255 && !near[i] && !(solid[i] && wallIn[i])) { if (v<160) erased++; v=255; }              // the AI added it: erase
+    else if (v<160 && ((inWall[i] && !line[i]) || solid[i])) v=Math.max(v,127);          // walls grey, as the office drawings
+    if (lineThick[i] && !aiNear[i]) v=0;                                 // the AI rubbed out an HDB line: put it back
+    if (v<160) dark++;
+    p[i*4]=p[i*4+1]=p[i*4+2]=v; p[i*4+3]=255;
+  }
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; cv.getContext('2d').putImageData(d,0,0);
+  return [cv.toDataURL('image/png'), dark ? erased/dark : 0];
+}
+async function runAi() {
+  if (aiBusy || !pdfPage) return;
+  aiBusy=true; S.aiErr=''; render();
+  try {
+    const orig=await cropPicture();
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(), 120000);
+    const r=await fetch(CLEAN_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ image:orig.toDataURL('image/png'), job_no:S.job.no }), signal:ctl.signal });
+    clearTimeout(to);
+    const j=await r.json().catch(()=>({}));
+    if (!r.ok || !j.image) throw new Error(j.error || ('HTTP '+r.status));
+    const img=await loadImg(j.image);
+    const aspect=Math.abs((img.width/img.height)/(orig.width/orig.height)-1);
+    const match = aspect>0.03 ? 0 : lineMatch(orig, img);
+    if (match<AI_MIN_MATCH) throw new Error(`the AI moved the drawing (${Math.round(match*100)}% match)`);
+    [S.ai, S.aiErased] = await tidyAi(img); S.aiMatch=match;
+  } catch (e) {
+    console.error(e); S.aiErr = e.name==='AbortError' ? 'took too long' : (e.message||'failed');
+  }
+  aiBusy=false; refreshPlan(); save(); render();
+}
+
+// ---------- camera ----------
+function applyCam() {
+  $('cam').setAttribute('transform', `translate(${cam.tx},${cam.ty}) scale(${cam.k})`);
+  $('world').setAttribute('transform', worldXform());
+  draw();
+}
+// plan (page coords) -> rotated frame starting at 0,0
+function worldXform() {
+  const c=S.crop, r=S.rot||0;
+  if (r===90) return `translate(${c.y+c.h},${-c.x}) rotate(90)`;
+  if (r===180) return `translate(${c.x+c.w},${c.y+c.h}) rotate(180)`;
+  if (r===270) return `translate(${-c.y},${c.x+c.w}) rotate(270)`;
+  return `translate(${-c.x},${-c.y})`;
+}
+const rotDims = () => { const c=S.crop, q=(S.rot||0)%180; return q ? [c.h, c.w] : [c.w, c.h]; };
+const unrot = () => S.rot ? ` rotate(${-S.rot})` : '';
+function fit() {
+  const r=$('planWrap').getBoundingClientRect();
+  const [w, h] = rotDims();
+  cam.k = Math.min(r.width/w, r.height/h) * 0.96;
+  cam.tx = (r.width - w*cam.k)/2; cam.ty = (r.height - h*cam.k)/2;
+  applyCam();
+}
+function toWorld(clientX, clientY) {
+  const svg=$('plan'), pt=svg.createSVGPoint(); pt.x=clientX; pt.y=clientY;
+  const q=pt.matrixTransform($('world').getScreenCTM().inverse()); return [q.x, q.y];
+}
+function worldToScreen(x, y) { const svg=$('plan'), pt=svg.createSVGPoint(); pt.x=x; pt.y=y; const q=pt.matrixTransform($('world').getScreenCTM()); return [q.x,q.y]; }
+function el(tag, attrs, parent) { const e=document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+function hitPin(cx, cy, types) {
+  let best=null, bd=28;
+  for (const p of S.pins) {
+    if (types && !types.includes(p.type)) continue;
+    const s=worldToScreen(p.x, p.y), d=Math.hypot(s[0]-cx, s[1]-cy);
+    if (d<bd) { bd=d; best=p; }
+  }
+  return best;
+}
+function hitPipe(x, y, kind) {
+  let best=null, bd=20/cam.k;
+  for (const p of S.pipes) {
+    if (p.kind!==kind || p.pts.length<2) continue;
+    const q=projectOnPts(p.pts,[x,y]), d=Math.hypot(q[0]-x,q[1]-y);
+    if (d<bd) { bd=d; best={ pipe:p.id, pt:q }; }
+  }
+  return best;
+}
+
+// ---------- pointer: tap / pan / pinch ----------
+const ptrs = new Map(); let gesture=null;
+const wrap=$('planWrap');
+$('plan').addEventListener('pointerdown', e => {
+  $('plan').setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size===1) gesture={ type:'tap', sx:e.clientX, sy:e.clientY, cam:{...cam} };
+  else if (ptrs.size===2) { const [a,b]=[...ptrs.values()]; gesture={ type:'pinch', d:Math.hypot(a[0]-b[0],a[1]-b[1]), m:[(a[0]+b[0])/2,(a[1]+b[1])/2], cam:{...cam} }; }
+});
+$('plan').addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId) || !gesture) return;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  const r=wrap.getBoundingClientRect();
+  if (gesture.type!=='pinch' && ptrs.size===1) {
+    const dx=e.clientX-gesture.sx, dy=e.clientY-gesture.sy;
+    if (gesture.type==='tap' && Math.hypot(dx,dy) > 8) gesture.type='pan';
+    if (gesture.type==='pan') { cam.tx=gesture.cam.tx+dx; cam.ty=gesture.cam.ty+dy; applyCam(); }
+  } else if (gesture.type==='pinch' && ptrs.size===2) {
+    const [a,b]=[...ptrs.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]), m=[(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top];
+    const k=Math.max(0.3, Math.min(40, gesture.cam.k*d/gesture.d)), m0=[gesture.m[0]-r.left, gesture.m[1]-r.top];
+    cam.k=k; cam.tx = m[0] - (m0[0]-gesture.cam.tx)*k/gesture.cam.k; cam.ty = m[1] - (m0[1]-gesture.cam.ty)*k/gesture.cam.k; applyCam();
+  }
+});
+const endPtr = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (gesture && gesture.type==='tap' && ptrs.size===0 && e.type==='pointerup') onTap(e.clientX, e.clientY);
+  if (ptrs.size===0) gesture=null; else if (gesture && gesture.type==='pinch') gesture={ type:'done' };
+};
+$('plan').addEventListener('pointerup', endPtr);
+$('plan').addEventListener('pointercancel', endPtr);
+$('plan').addEventListener('wheel', e => {
+  e.preventDefault(); const r=wrap.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  const k=Math.max(0.3, Math.min(40, cam.k*Math.exp(-e.deltaY*0.0015)));
+  cam.tx = mx-(mx-cam.tx)*k/cam.k; cam.ty = my-(my-cam.ty)*k/cam.k; cam.k=k; applyCam();
+}, { passive:false });
+window.addEventListener('resize', () => { if (S && S.crop && S.phase!=='start') fit(); });
+
+// ---------- pipe status ----------
+const isOpen = p => !!(p.from && p.from.pipe) && p.pts.length<2;          // branch with nothing drawn yet
+const openBranches = kind => S.pipes.filter(p => p.kind===kind && isOpen(p));
+const drawn = kind => S.pipes.some(p => p.kind===kind && p.pts.length>1);
+const pipeDone = kind => drawn(kind) && !openBranches(kind).length;
+const spotDone = s => s.auto ? true : s.single ? !!pinOf(s.t) : S.pins.some(p=>p.type===s.t);
+const spotsLeft = () => SPOTS.filter(s => !spotDone(s));
+const fedPins = kind => S.feed[kind].map(pinById).filter(Boolean);
+
+// parallel wall lines beside a run, as offsets from the run (the faces of the wall it sits in)
+function facesBy(s, maxT=8) {
+  const out=[], len=s.hi-s.lo;
+  for (const [a,b] of walls) {
+    const h=Math.abs(a[1]-b[1])<0.3; if (h!==s.h) continue;
+    const d=(h?a[1]:a[0])-s.c; if (Math.abs(d)>maxT) continue;
+    const lo=Math.min(h?a[0]:a[1],h?b[0]:b[1]), hi=Math.max(h?a[0]:a[1],h?b[0]:b[1]);
+    if (Math.min(hi,s.hi)-Math.max(lo,s.lo) >= Math.min(2, len*0.3)) out.push(d);
+  }
+  return out;
+}
+// the run lies on a wall line or between the two faces of a wall
+const inWall = s => facesBy(s, 4.5).length>0;   // run on, in or just beside a wall
+
+// ---------- final drawing: blue on the wall face, red inside the wall, fixtures linked to the pipe in the wall ----------
+function finalGeo() {
+  const pipes=S.pipes.filter(p=>p.pts.length>1).map(p=>({ id:p.id, kind:p.kind, size:p.size, mat:p.mat, from:p.from, pts:p.pts.map(q=>q.slice()), taps:p.taps||[] }));
+  const byId=Object.fromEntries(pipes.map(p=>[p.id,p]));
+  const coldSegs=pipes.filter(p=>p.kind==='cold').flatMap(p=>segsOf(p.pts));
+  const hotTargets = fedPins('hot').length ? fedPins('hot') : S.pins.filter(p=>FEEDABLE.hot.includes(p.type));
+  for (const p of pipes.filter(q=>q.kind==='hot')) {
+    // a branch's tiny first kink (where the start tap snapped onto its parent) is dropped: the start is
+    // placed on the moved parent below, a leftover kink would stay behind on the old line
+    if (p.from && p.from.pipe) while (p.pts.length>2 && Math.hypot(p.pts[1][0]-p.pts[0][0], p.pts[1][1]-p.pts[0][1])<1.5) {
+      const r=p.pts.shift(); p.taps=p.taps.filter(t=>Math.hypot(t[0]-r[0],t[1]-r[1])>0.3);
+    }
+    const segs=segsOf(p.pts);   // runs as drawn; a branch's start is moved onto its (moved) parent afterwards
+    for (const s of segs) {
+      if (s.hi-s.lo<1) continue;
+      const onWall = wallFor(s, 0.4)!=null;
+      const onCold = coldSegs.some(c=>c.h===s.h && Math.abs(c.c-s.c)<0.4 && Math.min(c.hi,s.hi)-Math.max(c.lo,s.lo)>0.5);
+      if (!onWall && !onCold) continue;
+      // on a wall face: go into the middle of that wall (the other face is the nearest parallel wall line)
+      const other = onWall ? facesBy(s).filter(d=>Math.abs(d)>=0.8).sort((a,b)=>Math.abs(a)-Math.abs(b))[0] : undefined;
+      if (other!==undefined) { s.c -= Math.sign(other)*HOT_GAP; continue; }   // room side, clear of wall and blue
+      const mid=(s.lo+s.hi)/2; let best=null, bd=1e9;
+      for (const f of hotTargets) { const fp=s.h?[mid,s.c]:[s.c,mid], d=Math.hypot(f.x-fp[0],f.y-fp[1]); if (d<bd) { bd=d; best=f; } }
+      const sign = best ? (Math.sign((s.h?best.y:best.x)-s.c) || 1) : 1;
+      s.c += sign*HOT_GAP;
+    }
+    // never closer to a blue run than the full gap: a red drawn just beside the blue is pushed out (to its own side)
+    for (const s of segs) {
+      if (s.hi-s.lo<1) continue;
+      for (const c of coldSegs) {
+        if (c.h!==s.h || Math.min(c.hi,s.hi)-Math.max(c.lo,s.lo)<=0.5) continue;
+        const d=s.c-c.c; if (Math.abs(d)>=HOT_GAP-0.05) continue;
+        s.c = c.c + (Math.sign(d)||1)*HOT_GAP;
+      }
+    }
+    if (p.from && p.from.pipe && byId[p.from.pipe]) {
+      p.pts[0]=projectOnPts(byId[p.from.pipe].pts, p.pts[0]);
+    }
+    p.pts=rebuild(p.pts, segs, p.taps);
+  }
+  const links=[];
+  // pipes reach a fixture through the wall: take the nearest run that is in a wall (within 25),
+  // only if there is none use the nearest run of any kind (e.g. the drop to the heater)
+  const linkTo=(pin, kind)=>{
+    let best=null, bd=1e9, bw=null, bwd=1e9;
+    for (const p of pipes) { if (p.kind!==kind) continue;
+      for (let i=1;i<p.pts.length;i++) { const seg=[p.pts[i-1],p.pts[i]], q=projectOnPts(seg,[pin.x,pin.y]), d=Math.hypot(q[0]-pin.x,q[1]-pin.y);
+        if (d<bd) { bd=d; best={ q, pipe:p }; }
+        if (d<bwd && d<25 && inWall(segsOf(seg)[0])) { bwd=d; bw={ q, pipe:p }; } } }
+    if (bw) best=bw;
+    if (!best) return null;
+    const q=best.q, pts=[q];
+    if (Math.abs(q[0]-pin.x)>E && Math.abs(q[1]-pin.y)>E) {
+      // carry on along the pipe's own direction first, then turn to the fixture
+      const sg=segsOf(best.pipe.pts).find(s=>Math.abs((s.h?q[1]:q[0])-s.c)<0.1 && (s.h?q[0]:q[1])>=s.lo-0.1 && (s.h?q[0]:q[1])<=s.hi+0.1);
+      pts.push(sg && !sg.h ? [q[0],pin.y] : [pin.x,q[1]]);
+    }
+    pts.push([pin.x,pin.y]);
+    return { pin:pin.id, type:pin.type, kind, pts:cleanPts(pts), pipe:best.pipe.id, q0:q.slice() };   // q0: where it leaves the pipe
+  };
+  for (const kind of ['cold','hot']) {
+    const list = fedPins(kind).filter(p=>FEEDABLE[kind].includes(p.type));
+    if (kind==='cold' && pinOf('HTR')) list.push(pinOf('HTR'));
+    for (const pin of list) { const l=linkTo(pin, kind); if (l) links.push(l); }
+  }
+  // a fixture fed by both: put the blue and red feeds side by side
+  for (const pin of S.pins) {
+    const c=links.find(l=>l.pin===pin.id&&l.kind==='cold'), h=links.find(l=>l.pin===pin.id&&l.kind==='hot');
+    if (!c || !h) continue;
+    const ls=l=>segsOf(l.pts).slice(-1)[0];
+    const sc=ls(c), sh=ls(h);
+    if (!sc || !sh || sc.h!==sh.h || Math.abs(sc.c-sh.c)>0.3) continue;
+    const ax=sc.h?1:0;
+    for (const [l,d] of [[c,-PAIR_GAP/2],[h,PAIR_GAP/2]]) for (let i=(l.pts.length===2?0:1);i<l.pts.length;i++) l.pts[i][ax]+=d;
+    for (const l of [c,h]) l.pts=cleanPts(l.pts);
+  }
+  // basin / toilet / shower fed by both: the blue and red pipes end level, so one black bar touches both
+  const segAt=(pts,q)=>segsOf(pts).find(t=>Math.abs((t.h?q[1]:q[0])-t.c)<0.15 && (t.h?q[0]:q[1])>=t.lo-0.15 && (t.h?q[0]:q[1])<=t.hi+0.15);
+  const TAPPED=['WB','WC','SH'];
+  // a pipe that stops before the fixture carries on along its wall to the fixture's level
+  // (all fixtures past the same end are taken together, the end goes to the furthest)
+  for (const p of pipes) {
+    const n=p.pts.length;
+    for (const i of [n-1, 0]) {
+      if (i===0 && p.from && (p.from.pipe||p.from.pin)) continue;
+      const e=p.pts[i].slice(), o=p.pts[i===0?1:n-2]; if (!o) continue;
+      const H=Math.abs(e[1]-o[1])<E, al=H?0:1, dir=Math.sign(e[al]-o[al]); if (!dir) continue;
+      let far=e[al];
+      for (const l of links) {
+        if (l.pipe!==p.id || !TAPPED.includes(l.type) || Math.hypot(e[0]-l.q0[0],e[1]-l.q0[1])>0.1) continue;
+        const pin=pinById(l.pin), want=H?pin.x:pin.y;
+        if ((want-e[al])*dir<=0.05) continue;
+        const nq=e.slice(); nq[al]=want; l.q0=nq; l.pts=[nq.slice(), [pin.x,pin.y]];
+        if ((want-far)*dir>0) far=want;
+      }
+      const ne=e.slice(); ne[al]=far; p.pts[i]=ne;
+    }
+  }
+  // red reaches the fixture but the blue does not: the blue comes up the same wall beside the red (wall side),
+  // starting from the blue run it meets
+  for (const pin of S.pins) {
+    if (!TAPPED.includes(pin.type)) continue;
+    const c=links.find(l=>l.pin===pin.id&&l.kind==='cold'), h=links.find(l=>l.pin===pin.id&&l.kind==='hot');
+    if (!c || !h) continue;
+    const dc=Math.hypot(c.q0[0]-pin.x,c.q0[1]-pin.y), dh=Math.hypot(h.q0[0]-pin.x,h.q0[1]-pin.y);
+    if (dc <= dh+3) continue;
+    const sh=segAt(byId[h.pipe].pts, h.q0); if (!sh) continue;
+    const sc0=segAt(byId[c.pipe].pts, c.q0); if (sc0 && sc0.h===sh.h && Math.abs(sc0.c-sh.c)<=8) continue;   // blue already runs beside it
+    const ax=sh.h?1:0, al=sh.h?0:1, side=Math.sign((ax?pin.y:pin.x)-sh.c); if (!side) continue;
+    const mc=sh.c-side*HOT_GAP, lv=h.q0[al];
+    let best=null, bd=1e9;
+    for (const cp of pipes) { if (cp.kind!=='cold' || String(cp.id).startsWith('spur')) continue;
+      for (const t of segsOf(cp.pts)) if (t.h!==sh.h && mc>=t.lo-0.05 && mc<=t.hi+0.05 && Math.abs(t.c-lv)<bd) { bd=Math.abs(t.c-lv); best={ t, cp }; } }
+    if (!best || bd<0.5) continue;
+    const P=(a,b)=>sh.h?[b,a]:[a,b];   // a across the run, b along it
+    const sp={ id:'spur-'+pin.id, kind:'cold', size:15, mat:best.cp.mat, from:{ pipe:best.cp.id }, pts:[P(mc,best.t.c), P(mc,lv)], taps:[] };
+    pipes.push(sp); byId[sp.id]=sp;
+    c.pipe=sp.id; c.q0=P(mc,lv); c.pts=[c.q0.slice(), [pin.x,pin.y]];
+  }
+  for (const pin of S.pins) {
+    if (!['WB','WC','SH'].includes(pin.type)) continue;
+    const c=links.find(l=>l.pin===pin.id&&l.kind==='cold'), h=links.find(l=>l.pin===pin.id&&l.kind==='hot');
+    if (!c || !h) continue;
+    const cp=byId[c.pipe], hp=byId[h.pipe], sc=segAt(cp.pts,c.q0), sh=segAt(hp.pts,h.q0);
+    if (!sc || !sh || sc.h!==sh.h || Math.abs(sc.c-sh.c)>10) continue;
+    const al=sc.h?0:1, lv=c.q0[al];
+    if (Math.abs(h.q0[al]-lv)<0.05) continue;
+    const nq=h.q0.slice(); nq[al]=lv;
+    if (lv>=sh.lo-0.05 && lv<=sh.hi+0.05) h.q0=nq;   // red passes that level: bar there
+    else {   // red stops short of / runs past that level: move its end there
+      const ends=[0,hp.pts.length-1].filter(i=>!(i===0 && hp.from && (hp.from.pipe||hp.from.pin)) && Math.hypot(hp.pts[i][0]-h.q0[0],hp.pts[i][1]-h.q0[1])<0.1);
+      if (!ends.length) continue;
+      hp.pts[ends[0]]=nq; hp.pts=cleanPts(hp.pts); h.q0=nq;
+    }
+    h.pts=[nq.slice(), [pin.x,pin.y]];
+  }
+  // heater: sits at the end of its blue feed (a short last kink is dropped), with a straight run long enough for
+  // H + check + check + valve; the red leaves the H beside the blue, a full gap away, never on top of it
+  const pos={}, htr=pinOf('HTR'), feed=htr && links.find(l=>l.pin===htr.id && l.kind==='cold');
+  if (feed && feed.pts.length>1) {
+    let fp=feed.pts.map(q=>q.slice());
+    const legLen=(k)=>Math.hypot(fp[k][0]-fp[k-1][0], fp[k][1]-fp[k-1][1]);
+    if (fp.length>=3 && legLen(fp.length-1)<3) fp.pop();
+    const a=fp[fp.length-2], b=fp[fp.length-1], run=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    let np=b;
+    if (run>0.5 && run<HTR_NEED) { const d=[(b[0]-a[0])/run,(b[1]-a[1])/run]; np=[b[0]+d[0]*(HTR_NEED-run), b[1]+d[1]*(HTR_NEED-run)]; fp[fp.length-1]=np; }
+    const moved=Math.hypot(np[0]-htr.x, np[1]-htr.y)>0.05;
+    feed.pts=fp; if (moved) pos[htr.id]=np;
+    const run2=Math.hypot(np[0]-a[0],np[1]-a[1]), fd=run2>0.01 ? [(np[0]-a[0])/run2,(np[1]-a[1])/run2] : [1,0], fH=Math.abs(fd[1])<0.5;
+    for (const p of pipes) {
+      if (p.kind!=='hot' || !p.from || p.from.pin!==htr.id) continue;
+      // the first red run parallel to the feed's last leg (that is the one running beside the valves)
+      let k=-1;
+      for (let i=1;i<p.pts.length;i++) { const u=p.pts[i-1], v=p.pts[i], h=Math.abs(u[1]-v[1])<E, L=Math.hypot(v[0]-u[0],v[1]-u[1]);
+        if (L>0.5 && h===fH) { const off=fH ? u[1]-np[1] : u[0]-np[0]; if (Math.abs(off)<=HOT_GAP+2) { k=i; break; } } }
+      if (k<0) { if (moved) p.pts=cleanPts([np, ...p.pts]); continue; }
+      const u=p.pts[k-1], off=fH ? u[1]-np[1] : u[0]-np[0], sg=Math.sign(off)||1;
+      const c=np.slice(); if (fH) c[1]+=sg*HOT_GAP; else c[0]+=sg*HOT_GAP;
+      const v=p.pts[k].slice(); if (fH) v[1]=c[1]; else v[0]=c[0];
+      const rest=p.pts.slice(k+1);
+      if (rest.length) { if (fH) rest[0][0]=v[0]; else rest[0][1]=v[1]; }
+      p.pts=cleanPts([np, c, v, ...rest]);
+    }
+  }
+  // gate valve: its line off the pipe has a standard length (moved a little away from the wall if needed)
+  const gv=pinOf('GV'), gl=gv && links.find(l=>l.pin===gv.id);
+  if (gl) {
+    const pts=gl.pts, L=pts.slice(1).reduce((t,q,i)=>t+Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1]),0);
+    if (L<GV_LEN) {
+      let d;
+      if (L>0.3) d=lastDir(pts);
+      else {   // on the pipe: go off it square, to the side with more room
+        const sg=segsOf(byId[gl.pipe].pts).find(t=>Math.abs((t.h?pts[0][1]:pts[0][0])-t.c)<0.15), n=sg&&sg.h?[0,1]:[1,0];
+        const room=v=>{ let m=1e9; for (const [a,b] of walls) { const dx=b[0]-a[0], dy=b[1]-a[1], LL=dx*dx+dy*dy||1, t=Math.max(0,Math.min(1,((v[0]-a[0])*dx+(v[1]-a[1])*dy)/LL)); m=Math.min(m,Math.hypot(a[0]+t*dx-v[0],a[1]+t*dy-v[1])); } return m; };
+        d = room([pts[0][0]+n[0]*GV_LEN,pts[0][1]+n[1]*GV_LEN]) >= room([pts[0][0]-n[0]*GV_LEN,pts[0][1]-n[1]*GV_LEN]) ? n : [-n[0],-n[1]];
+      }
+      const e=pts[pts.length-1], ne=[e[0]+d[0]*(GV_LEN-L), e[1]+d[1]*(GV_LEN-L)];
+      gl.pts=L>0.3 ? [...pts.slice(0,-1), ne] : [pts[0], ne]; pos[gv.id]=ne;
+    }
+  }
+  // trim line ends that run past the last fixture / branch they serve
+  for (const p of pipes) {
+    const used=[...links.filter(l=>l.pipe===p.id).map(l=>l.q0||l.pts[0]), ...pipes.filter(b=>b.from && b.from.pipe===p.id).map(b=>b.pts[0])];
+    if (!used.length) continue;
+    const cut=Math.max(...used.map(q=>arcAt(p.pts,q)));
+    const t=cutAt(p.pts, cut); if (t.length>1) p.pts=t;
+  }
+  return { pipes, links, pos };
+}
+function arcAt(pts, q) {
+  let s=0, best=0, bd=1e9;
+  for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]), p=projectOnPts([a,b],q), d=Math.hypot(p[0]-q[0],p[1]-q[1]);
+    if (d<bd-1e-6) { bd=d; best=s+Math.hypot(p[0]-a[0],p[1]-a[1]); } s+=L; }
+  return best;
+}
+function cutAt(pts, len) {
+  const out=[pts[0]]; let s=0;
+  for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if (s+L>=len-1e-6) { const t=L?(len-s)/L:0; out.push([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]); return cleanPts(out); }
+    out.push(b); s+=L; }
+  return out;
+}
+
+// ---------- PUB symbols (world units = pt, same look as the office's CAD drawings) ----------
+// point and direction at distance s back from the end of a polyline
+function along(pts, s) {
+  for (let i=pts.length-1;i>0;i--) { const a=pts[i-1], b=pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]); if (!L) continue;
+    const d=[(b[0]-a[0])/L,(b[1]-a[1])/L];
+    if (s<=L) return { p:[b[0]-d[0]*s, b[1]-d[1]*s], d };
+    s-=L; }
+  const a=pts[0], b=pts[1]||[a[0]+1,a[1]], L=Math.hypot(b[0]-a[0],b[1]-a[1])||1, d=[(b[0]-a[0])/L,(b[1]-a[1])/L];
+  return { p:[a[0]-d[0]*s, a[1]-d[1]*s], d };
+}
+function lastDir(pts) { for (let i=pts.length-1;i>0;i--) { const a=pts[i-1], b=pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]); if (L>E) return [(b[0]-a[0])/L,(b[1]-a[1])/L]; } return [0,1]; }
+
+function finalMarkup(g, o={}) {
+  const rot=o.rot||0, out=[];
+  // basin / toilet: one black bar across the pipes where they reach it (cold + hot: touches both and a bit past;
+  // cold only: half that, stopping short of a red line beside it), label at the end of the bar
+  const tapBar=(pin, ls)=>{
+    const c=ls.find(l=>l.kind==='cold'), h=ls.find(l=>l.kind==='hot'), base=c||h, size=pin.type==='WC'?3.4:3.9, lab=pin.type;
+    if (!base) return txt(pin.x,pin.y,lab,{rot,size});
+    const ext=1.6*SYM, Lone=2.4*SYM, o=[];
+    const mark=(B,nrm,sgn)=>{   // what sits past the end of the bar: the label, or for a shower the ▼ with SH
+      const u=[nrm[0]*sgn,nrm[1]*sgn];
+      if (pin.type==='SH') {
+        const v=[-u[1],u[0]], q=(a,b=0)=>[B[0]+u[0]*a+v[0]*b, B[1]+u[1]*a+v[1]*b];
+        o.push(`<path d="M${q(0)}L${q(4.2*SYM,1.5*SYM)}L${q(4.2*SYM,-1.5*SYM)}Z" fill="#000"/>`);
+        const t=q(4.2*SYM+3.2); o.push(txt(t[0],t[1],'SH',{rot})); return;
+      }
+      if (pin.type==='WC') {   // in the middle of the toilet bowl, clear of the pipes
+        const m = pin.bx!=null ? [(pin.bx+pin.x)/2,(pin.by+pin.y)/2] : [pin.x+u[0]*1.2, pin.y+u[1]*1.2];
+        o.push(txt(m[0], m[1], lab, {rot,size})); return;
+      }
+      const horizOnScreen=(Math.abs(nrm[0])>0.5)!==((rot%180)===90), half=horizOnScreen ? 0.32*size*lab.length : 0.6*size, k=0.9+half;
+      o.push(txt(B[0]+u[0]*k, B[1]+u[1]*k, lab, {rot,size}));
+    };
+    const bar=(A,B)=>o.push(`<path d="M${f2(A[0])},${f2(A[1])}L${f2(B[0])},${f2(B[1])}" stroke="#000" stroke-width="0.8" stroke-linecap="butt"/>`);
+    // the bar crosses the pipe where it reaches the fixture, square to the pipe, towards the fixture
+    const at1=(l)=>{ const pipe=g.pipes.find(p=>p.id===l.pipe), q=l.q0||l.pts[0];
+      const sg=pipe && segsOf(pipe.pts).find(t=>Math.abs((t.h?q[1]:q[0])-t.c)<0.15 && (t.h?q[0]:q[1])>=t.lo-0.15 && (t.h?q[0]:q[1])<=t.hi+0.15);
+      const H=sg ? sg.h : Math.abs(pin.x-q[0])<Math.abs(pin.y-q[1]) ? true : false, ax=H?1:0, al=H?0:1;
+      return { q, H, ax, al, at:q[al], sgn:Math.sign((ax?pin.y:pin.x)-q[ax]) || 1 };
+    };
+    const A=at1(base), P=v=>A.H?[A.at,v]:[v,A.at], nrm=A.H?[0,1]:[1,0];
+    const hq=h && (h.q0||h.pts[0]), hotHere = c && h && Math.abs(hq[A.al]-A.at)<0.3 && Math.abs(hq[A.ax]-A.q[A.ax])<10;
+    if (c && h && hotHere) {   // cold + hot: from the blue, across the red, a little past it
+      const a0=A.q[A.ax], ch=hq[A.ax], far=A.sgn>0?Math.min(a0,ch):Math.max(a0,ch), near=A.sgn>0?Math.max(a0,ch):Math.min(a0,ch);
+      bar(P(far), P(near+A.sgn*ext)); mark(P(near+A.sgn*ext), nrm, A.sgn);
+    } else if (c && h) {   // the red is on another wall: a full-length bar on each line, the mark on the blue one
+      for (const l of [h,c]) { const B=at1(l), Q=v=>B.H?[B.at,v]:[v,B.at], e=B.q[B.ax]+B.sgn*(Lone+ext);
+        bar(Q(B.q[B.ax]), Q(e)); if (l===c) mark(Q(e), B.H?[0,1]:[1,0], B.sgn); }
+    } else {   // one supply: half length, stopping short of a line of the other colour beside it
+      const a0=A.q[A.ax]; let gap=null;
+      for (const p of g.pipes) { if (p.kind===base.kind) continue; for (const t of segsOf(p.pts)) if (t.h===A.H && A.at>=t.lo-0.5 && A.at<=t.hi+0.5) { const d=(t.c-a0)*A.sgn; if (d>0.3 && d<8 && (gap==null||d<gap)) gap=d; } }
+      const a1=a0+A.sgn*(gap!=null ? Math.min((gap+ext)/2, gap-0.7) : Lone);
+      bar(P(a0), P(a1)); mark(P(a1), nrm, A.sgn);
+    }
+    return o.join('');
+  };
+  const line=(pts,col,w)=>`<polyline points="${ptsAttr(pts)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="miter" stroke-linecap="square"/>`;
+  for (const p of g.pipes) out.push(line(p.pts, p.kind==='hot'?HOT:COLD, 0.84));   // as the office drawings
+  for (const l of g.links) {
+    let pts=l.pts;
+    if (l.type==='WC' || l.type==='WB' || l.type==='SH') continue;   // drawn as a tap bar on the pipes (below)
+    if (l.type==='GV') { const e=along(pts,0.45*SYM+0.2); pts=[...pts.slice(0,-1), e.p]; }   // blue stops at the ≈ mark
+    if (l.type==='HTR') { const e=along(pts,HTR_R); pts=[...pts.slice(0,-1), e.p]; }
+    out.push(line(pts, l.kind==='hot'?HOT:COLD, 0.84));
+  }
+  const linksOf=pin=>g.links.filter(l=>l.pin===pin.id);
+  const segs=[]; for (const q of [...g.pipes, ...g.links]) for (let i=1;i<q.pts.length;i++) segs.push([q.pts[i-1], q.pts[i]]);
+  const clear=(x,y)=>{ let m=1e9; for (const [a,b] of segs) { const dx=b[0]-a[0], dy=b[1]-a[1], L=dx*dx+dy*dy||1, t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L)); m=Math.min(m, Math.hypot(a[0]+t*dx-x, a[1]+t*dy-y)); } return m; };
+  // the side of a fixture that is furthest from every pipe (first choice wins a near tie)
+  const freeDir=(pin, dirs, D)=>{ let best=dirs[0], bs=-1; for (const u of dirs) { const sc=clear(pin.x+u[0]*D, pin.y+u[1]*D); if (sc>bs+0.6) { bs=sc; best=u; } } return best; };
+  for (const pin0 of S.pins) {
+    const pin = g.pos && g.pos[pin0.id] ? { ...pin0, x:g.pos[pin0.id][0], y:g.pos[pin0.id][1] } : pin0;
+    const ls=linksOf(pin), d = ls.length ? lastDir(ls[0].pts) : [0,1], n=[-d[1],d[0]];
+    const at=(a,b=0)=>[pin.x+d[0]*a+n[0]*b, pin.y+d[1]*a+n[1]*b];
+    if ((pin.type==='WB' || pin.type==='WC' || pin.type==='SH') && ls.length) { out.push(tapBar(pin, ls)); continue; }
+    if (pin.type==='SH') {
+      const u=freeDir(pin, [[-n[0],-n[1]], n, d, [-d[0],-d[1]]], 5), v=[-u[1],u[0]], q=(a,b=0)=>[pin.x+u[0]*a+v[0]*b, pin.y+u[1]*a+v[1]*b];
+      out.push(`<path d="M${q(0)}L${q(4.2*SYM,1.5*SYM)}L${q(4.2*SYM,-1.5*SYM)}Z" fill="#000"/>`);
+      const t=q(4.2*SYM+3.2); out.push(txt(t[0],t[1],'SH',{rot}));
+    } else if (pin.type==='WB') {
+      if (ls.length) out.push(`<path d="M${at(0,-2.8)}L${at(0,2.8)}" stroke="#000" stroke-width="0.8" stroke-linecap="butt"/>`);
+      const u=freeDir(pin, [d, [-n[0],-n[1]], n, [-d[0],-d[1]]], 6), t=[pin.x+u[0]*6, pin.y+u[1]*6]; out.push(txt(t[0],t[1],'WB',{rot}));
+    } else if (pin.type==='WC') {
+      for (const l of ls) { const e=l.end || [pin.x,pin.y], b=along(l.pts, 2.6); out.push(`<path d="M${f2(e[0]-d[0]*1.6)},${f2(e[1]-d[1]*1.6)}L${f2(e[0])},${f2(e[1])}" stroke="#000" stroke-width="0.7"/>`); }
+      out.push(txt(pin.x,pin.y,'WC',{rot,size:3.4}));
+    } else if (pin.type==='GV') {
+      if (ls.length) { const v=along(ls[0].pts, 4*SYM); out.push(bowtie(v.p, v.d)); out.push(breakMark([pin.x,pin.y], d)); }
+      else out.push(bowtie([pin.x,pin.y],[1,0]));
+    } else if (pin.type==='HTR') {
+      const feed=ls.find(l=>l.kind==='cold');
+      if (feed) {   // cold feed: gate valve, then double check valve, into the heater
+        let path=feed.pts;
+        const len=path.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-path[i][0],q[1]-path[i][1]),0);
+        if (len<HTR_NEED) { const par=g.pipes.find(p=>p.id===feed.pipe); if (par) { const q=path[0], sg=segsOf(par.pts).find(s=>Math.abs((s.h?q[1]:q[0])-s.c)<0.1);
+          if (sg) { const at0=sg.h?q[0]:q[1], far=(at0-sg.lo > sg.hi-at0)?sg.lo:sg.hi; path=[sg.h?[far,sg.c]:[sg.c,far], ...path]; } } }
+        for (const [s,k] of HTR_VALVES) { const v=along(path,s); out.push((k==='c'?checkValve:bowtie)(v.p, v.d)); }
+      }
+      out.push(`<circle cx="${f2(pin.x)}" cy="${f2(pin.y)}" r="${f2(HTR_R)}" fill="#fff" stroke="${HOT}" stroke-width="0.84"/>`);
+      out.push(txt(pin.x,pin.y,'H',{rot,size:5.6,bold:true,fill:'#000'}));
+    } else if (pin.type==='MTR') {
+      const first=g.pipes.find(p=>p.kind==='cold' && p.from && p.from.pin===pin.id);
+      let dd=[1,0]; if (first) for (let i=1;i<first.pts.length;i++) { const a=first.pts[i-1], b=first.pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]); if (L>1) { dd=[(b[0]-a[0])/L,(b[1]-a[1])/L]; break; } }
+      // pipe side → valve → meter → valve → end; slid along its own pipe so no wall line runs through it
+      const M=MTR_PARTS, G=M.len, fwd=first ? Math.max(0, (()=>{ let L=0; for (let i=1;i<first.pts.length;i++){ const a=first.pts[i-1], b=first.pts[i]; const l=Math.hypot(b[0]-a[0],b[1]-a[1]); if (Math.abs((b[0]-a[0])*dd[1]-(b[1]-a[1])*dd[0])>0.1) break; L+=l; } return L; })()-1.5) : 0;
+      const cross=[];   // where wall lines cross the meter's line (distance back from the pin)
+      for (const [a,b] of walls) { const w=[b[0]-a[0],b[1]-a[1]], den=-dd[0]*w[1]+dd[1]*w[0]; if (Math.abs(den)<1e-6) continue;
+        const rx=a[0]-pin.x, ry=a[1]-pin.y, t=(rx*w[1]-ry*w[0])/den, u=(rx*-dd[1]+ry*dd[0])/den;   // pin - dd*t = a + w*u
+        if (u>=-0.01 && u<=1.01) cross.push(t); }
+      let o=0;
+      for (let k=0;k<8;k++) { const hit=cross.filter(t=>t>o-0.8 && t<o+G+0.8); if (!hit.length) break; o=Math.min(...hit)-G-1.2; }
+      o=Math.max(o, -fwd);
+      const back=s=>[pin.x-dd[0]*(o+s), pin.y-dd[1]*(o+s)];
+      out.push(line([[pin.x,pin.y], back(M.end-0.8)], COLD, 0.84));
+      out.push(bowtie(back(M.b1), dd));
+      const m=back(M.m); out.push(`<circle cx="${f2(m[0])}" cy="${f2(m[1])}" r="${f2(2.2*SYM)}" fill="#fff" stroke="#000" stroke-width="0.4"/>`); out.push(txt(m[0],m[1],'M',{rot,size:3.1*SYM}));
+      out.push(bowtie(back(M.b2), dd));
+      const z=back(M.end); out.push(`<circle cx="${f2(z[0])}" cy="${f2(z[1])}" r="${f2(0.6*SYM)}" fill="#fff" stroke="#000" stroke-width="0.4"/>`);
+    }
+  }
+  return out.join('');
+}
+
+// ---------- drawing (in the app) ----------
+function draw() {
+  const r = Math.min(11 / cam.k, 4.5), fs = r*0.9, sw = Math.min(3 / cam.k, 1.2);
+  const gP=$('pipes'), gN=$('pins'); gP.innerHTML=''; gN.innerHTML=''; $('final').innerHTML='';
+  const ph=S.phase;
+  if (ph==='clean') return;
+  if (ph==='review') { $('final').innerHTML = finalMarkup(finalGeo(), { rot:S.rot }); return; }
+  const rot = unrot();
+  if (ph==='pipes' || ph==='connect') {
+    for (const p of S.pipes) {
+      if (p.pts.length<2) continue;
+      const mine = p.kind===S.kind;
+      const width = Math.max(0.45, (p.size===22?1.4:1)*sw*(ph==='pipes' && S.branch && mine ? 1.9 : 1));
+      const ln=el('polyline', { points:ptsAttr(p.pts), fill:'none', stroke:p.kind==='hot'?HOT:COLD, 'stroke-width':width, 'stroke-linejoin':'round', 'stroke-linecap':'round', opacity: mine?1:0.3 }, gP);
+      if (ph==='pipes' && S.branch && mine) ln.setAttribute('class','blink');   // tap ON this line
+    }
+    if (ph==='pipes') {
+      const a=S.pipes.find(p=>p.id===S.active[S.kind]);
+      if (a && !S.branch && a.pts.length) { const l=a.pts[a.pts.length-1]; el('circle',{ cx:l[0], cy:l[1], r:r*0.5, fill:'#fff', stroke:S.kind==='hot'?HOT:COLD, 'stroke-width':sw }, gP); }
+    }
+    if (ph==='connect') {   // live preview of the automatic links
+      const g=finalGeo();
+      for (const l of g.links) if (l.kind===S.kind) el('polyline', { points:ptsAttr(l.pts), fill:'none', stroke:l.kind==='hot'?HOT:COLD, 'stroke-width':Math.max(0.4,sw*0.8), 'stroke-dasharray':`${sw*2} ${sw*1.2}` }, gP);
+    }
+  }
+  const origin = ph==='pipes' && !drawn(S.kind) ? pinOf(ORIGIN[S.kind]) : null;
+  for (const p of S.pins) {
+    const t=PIN[p.type];
+    let dim=false, picked=false, must=false;
+    if (ph==='spots') dim = p.type!==S.sel;
+    if (ph==='pipes') dim = p.type!==ORIGIN[S.kind];
+    if (ph==='connect') {
+      must = p.type==='HTR'; picked = must || S.feed[S.kind].includes(p.id);
+      dim = !(FEEDABLE[S.kind].includes(p.type) || must);
+    }
+    const g=el('g', { transform:`translate(${p.x},${p.y})${rot}` }, gN);
+    if (p===origin) el('circle', { r, fill:'none', stroke:t.stroke, 'stroke-width':sw, class:'pulse' }, g);
+    const rr = ph==='pipes' && dim ? r*0.7 : r;
+    el('circle', { r:rr, fill: picked ? '#188038' : t.fill, stroke: picked ? '#0b5d22' : t.stroke, 'stroke-width':sw*0.8, opacity: dim?0.35:1 }, g);
+    const tx=el('text', { 'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':fs*(rr/r), 'font-weight':'700', fill: picked ? '#fff' : (t.fill==='#ffffff'?t.stroke:'#fff'), opacity: dim?0.35:1 }, g); tx.textContent=t.label;
+    if (ph==='connect' && !dim) {
+      const b=el('g', { transform:`translate(${r*0.8},${-r*0.8})` }, g);
+      el('circle', { r:r*0.45, fill:'#fff', stroke: picked?'#188038':'#9aa0a6', 'stroke-width':sw*0.6 }, b);
+      const m=el('text', { 'text-anchor':'middle', 'dominant-baseline':'central', 'font-size':fs*0.6, 'font-weight':'800', fill:'#188038' }, b); m.textContent = must ? '🔒' : (picked ? '✓' : '');
+    }
+  }
+}
+
+// ---------- screens ----------
+function setBranchBox(show) {
+  $('branchBox').style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  const k=S.kind, word=k==='cold'?'blue':'red';
+  $('branchNote').innerHTML = S.branch
+    ? `<b>Now tap ON the ${word} line</b> where the pipe splits.`
+    : `Pipe splits to another room or fixture? Tap <b>🌿 Branch out</b>, then tap the ${word} line where it splits.`;
+  const b=$('branchBtn');
+  b.className = S.branch ? 'on' : '';
+  b.textContent = S.branch ? '✕ Cancel' : '🌿 Branch out';
+  b.disabled = !drawn(k);
+}
+function render() {
+  const ph=S.phase;
+  if (render.last!==ph+S.kind) { $('toast').style.display='none'; render.last=ph+S.kind; }
+  $('start').style.display = ph==='start' ? 'block' : 'none';
+  const lg=$('legend'), tools=$('tools'), info=$('info'), bot=$('bottom');
+  lg.innerHTML=''; tools.innerHTML=''; tools.style.display='none'; info.style.display='none'; info.innerHTML=''; bot.innerHTML='';
+  setBranchBox(ph==='pipes');
+  if (ph==='start') { $('title').textContent='📐 PUB water pipe drawing'; $('hint').textContent='Fill in the job, then open the HDB floor plan PDF.'; return; }
+
+  if (ph==='clean') {
+    $('title').textContent='1 · Clean floor plan';
+    $('hint').textContent = aiBusy ? '✨ AI is removing dimensions and words… about 15 seconds.'
+      : S.ai ? 'Check the plan. Turn it the way you like, then tap Next.' : 'AI clean-up did not work. Tap ✨ Try again.';
+    tools.style.display='flex';
+    tools.innerHTML = `<button id="rl">⟲ Turn left</button><button id="rr">⟳ Turn right</button><span class="sep"></span><button id="again" ${aiBusy?'disabled':''}>✨ Try again</button>`;
+    $('rl').onclick=()=>{ S.rot=((S.rot||0)+270)%360; save(); fit(); };
+    $('rr').onclick=()=>{ S.rot=((S.rot||0)+90)%360; save(); fit(); };
+    $('again').onclick=runAi;
+    if (aiBusy || S.aiErr) {
+      info.style.display='block';
+      info.innerHTML = aiBusy ? '<span class="blink">✨ Cleaning…</span> You can turn the plan while you wait.'
+        : `<span class="bad">AI clean-up failed: ${esc(S.aiErr)}.</span> Tap ✨ Try again.`;
+    }
+    bot.innerHTML=`<button id="bk">◀ Job</button><button id="nx" class="${aiBusy||!S.ai?'wait':'go'}">Next: mark spots ▶</button>`;
+    $('bk').onclick=()=>{ S.phase='start'; save(); render(); };
+    $('nx').onclick=()=>{ if (aiBusy) { toast('Wait for the AI to finish'); return; }
+      if (!S.ai && !confirm('The AI clean-up has not worked. Continue with the plan as it is?')) return;
+      S.phase='spots'; save(); render(); };
+  }
+
+  if (ph==='spots') {
+    const cur=SPOTS.find(s=>s.t===S.sel);
+    $('title').textContent='2 · Mark the spots';
+    $('hint').textContent=cur.hint;
+    for (const s of SPOTS) {
+      const n=S.pins.filter(p=>p.type===s.t).length, t=PIN[s.t];
+      const st = s.single ? (n?'✓':'') : (n?`${n} ✓`:'');
+      const b=document.createElement('button');
+      b.className='lg'+(spotDone(s)?' done':'')+(S.sel===s.t?' sel':'');
+      b.innerHTML=`<span class="dot" style="background:${t.fill};border-color:${t.stroke};color:${t.fill==='#ffffff'?t.stroke:'#fff'}">${t.label}</span>${s.name}<span class="st">${st}</span>`;
+      b.onclick=()=>{ S.sel=s.t; save(); render(); };
+      lg.appendChild(b);
+    }
+    const left=spotsLeft();
+    bot.innerHTML=`<button id="bk">◀ Plan</button><button id="nx" class="${left.length?'wait':'go'}">Next: pipes ▶</button>`;
+    $('bk').onclick=()=>{ S.phase='clean'; save(); render(); };
+    $('nx').onclick=()=>{
+      const l=spotsLeft();
+      if (l.length) { S.sel=l[0].t; save(); render(); toast('Still to mark: '+l.map(s=>s.name).join(', ')); return; }
+      S.phase='pipes'; S.kind='cold'; S.branch=false; hist=[]; save(); render();
+    };
+  }
+
+  if (ph==='pipes') {
+    const k=S.kind, act=S.pipes.find(p=>p.id===S.active[k]);
+    $('title').textContent='3 · Draw the pipes';
+    if (S.branch) $('hint').textContent=`Tap ON the ${k==='cold'?'BLUE':'RED'} line where the branch starts.`;
+    else if (!drawn(k)) $('hint').textContent=k==='cold' ? 'Cold pipe starts at the blinking METER. Tap along the walls - the line sticks to the wall.' : 'Hot pipe starts at the blinking HEATER. Tap along the walls to draw it.';
+    else if (act && isOpen(act)) $('hint').textContent='Now tap where this branch goes (follow the wall).';
+    else $('hint').textContent='Keep tapping along the walls to extend the line. Fixtures are connected in the next step.';
+    for (const kind of ['cold','hot']) {
+      const done=pipeDone(kind), b=document.createElement('button');
+      b.className=`lg tab ${kind}`+(k===kind?' sel':'')+(done?' done':'');
+      b.innerHTML=`<span class="dot" style="background:${kind==='cold'?COLD:HOT};border-color:transparent"></span>${kind==='cold'?'Cold pipe':'Hot pipe'}<span class="st">${done?'✓':''}</span>`;
+      b.onclick=()=>{ S.kind=kind; S.branch=false; save(); render(); };
+      lg.appendChild(b);
+    }
+    tools.style.display='flex';
+    tools.innerHTML = `<button id="un">↶ Undo</button><span class="sep"></span>`
+      + [22,15].map(s=>`<button data-s="${s}" class="${S.size[k]===s?'on':''}">${s}mm</button>`).join('')
+      + [['CU','Copper'],['SS','Stainless']].map(([m,l])=>`<button data-m="${m}" class="${S.mat===m?'on':''}">${l}</button>`).join('');
+    $('un').onclick=undo;
+    tools.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ S.size[k]=+b.dataset.s; const a=S.pipes.find(p=>p.id===S.active[k]); if (a) a.size=S.size[k]; save(); render(); });
+    tools.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ S.mat=b.dataset.m; const a=S.pipes.find(p=>p.id===S.active[k]); if (a) a.mat=S.mat; save(); render(); });
+    const ready=pipeDone('cold') && pipeDone('hot');
+    bot.innerHTML=`<button id="bk">◀ Spots</button><button id="nx" class="${ready?'go':'wait'}">Next: connect ▶</button>`;
+    $('bk').onclick=()=>{ S.phase='spots'; S.branch=false; save(); render(); };
+    $('nx').onclick=()=>{
+      for (const kk of ['cold','hot']) { const o=openBranches(kk)[0]; if (o) { S.kind=kk; S.active[kk]=o.id; S.branch=false; save(); render(); toast('A branch (blinking T) has no line yet. Draw it, or Undo.'); return; } }
+      for (const kk of ['cold','hot']) if (!drawn(kk)) { S.kind=kk; S.branch=false; save(); render(); toast(kk==='cold'?'Draw the cold pipe first':'Now draw the hot pipe from the heater'); return; }
+      S.phase='connect'; S.kind='cold'; S.branch=false; save(); render();
+    };
+  }
+
+  if (ph==='connect') {
+    const k=S.kind;
+    $('title').textContent = k==='cold' ? '4 · Cold water: tap the fixtures' : '4 · Hot water: tap the fixtures';
+    $('hint').textContent = k==='cold' ? 'Tap every fixture that gets COLD water. The heater is always connected 🔒.' : 'Tap every fixture that gets HOT water (basins, showers).';
+    for (const kind of ['cold','hot']) {
+      const n=fedPins(kind).length, b=document.createElement('button');
+      b.className=`lg tab ${kind}`+(k===kind?' sel':'')+(n?' done':'');
+      b.innerHTML=`<span class="dot" style="background:${kind==='cold'?COLD:HOT};border-color:transparent"></span>${kind==='cold'?'Cold water':'Hot water'}<span class="st">${n?n+' ✓':''}</span>`;
+      b.onclick=()=>{ S.kind=kind; save(); render(); };
+      lg.appendChild(b);
+    }
+    const all=S.pins.filter(p=>FEEDABLE[k].includes(p.type));
+    info.style.display='block';
+    info.innerHTML=`<b>${fedPins(k).length}</b> of ${all.length} picked · they link to the ${k==='cold'?'blue':'red'} line by the shortest way <button class="mini" id="selAll">Select all</button>`;
+    $('selAll').onclick=()=>{ S.feed[k]=all.map(p=>p.id); save(); render(); };
+    bot.innerHTML = k==='cold'
+      ? `<button id="bk">◀ Pipes</button><button id="nx" class="${fedPins('cold').length?'go':'wait'}">Next: hot water ▶</button>`
+      : `<button id="bk">◀ Cold water</button><button id="nx" class="${fedPins('hot').length?'go':'wait'}">✔ Finish</button>`;
+    $('bk').onclick=()=>{ if (k==='cold') S.phase='pipes'; else S.kind='cold'; save(); render(); };
+    $('nx').onclick=()=>{
+      if (!fedPins(k).length) { toast(`Tap at least one fixture that gets ${k} water`); return; }
+      if (k==='cold') { S.kind='hot'; save(); render(); return; }
+      const noHot=fedPins('cold').filter(p=>FEEDABLE.hot.includes(p.type) && !S.feed.hot.includes(p.id));
+      if (noHot.length && !confirm(`${noHot.length} basin/shower has cold water but no hot water. Finish anyway?`)) return;
+      assignRooms(); S.phase='review'; save(); render(); fit(); markPlanDone();
+    };
+  }
+
+  if (ph==='review') {
+    $('title').textContent='5 · Check & export';
+    $('hint').textContent='Cleaned up drawing. Tap ◀ Edit to change anything.';
+    const j=S.job;
+    info.style.display='block';
+    info.innerHTML=`<b>${j.job_type}</b><br>${addressLine()}<br><span class="muted">Job ${j.no} · ${j.date}</span><br><span style="color:var(--green);font-weight:700">✔ Floor plan saved to Jobs.</span> Next: the Schematic Diagram tab.`;
+    bot.innerHTML=`<button id="bk">◀ Edit</button><button id="sp" class="blue">🖼 Image</button><button id="sv" class="blue">📐 Drawing</button><button id="sj" class="go">💾 Job file</button>`;
+    $('bk').onclick=()=>{ S.phase='connect'; S.kind='hot'; save(); render(); };
+    $('sp').onclick=exportPng;
+    $('sv').onclick=()=>download(new Blob([exportSvg()], { type:'image/svg+xml' }), `JOB-${S.job.no||'unknown'}-PUB.svg`);
+    $('sj').onclick=()=>download(new Blob([JSON.stringify(jobFile(), null, 1)], { type:'application/json' }), `JOB-${S.job.no||'unknown'}.json`);
+  }
+  if (S.crop) draw();
+}
+const addressLine = () => { const j=S.job; return (j.address || `${j.block} ${j.street} #${j.unit} SINGAPORE ${j.postal}`).replace(/\s+/g,' ').trim(); };
+
+// ---------- taps ----------
+function onTap(cx, cy) {
+  const [x,y] = toWorld(cx, cy);
+  if (S.phase==='spots') spotTap(cx, cy, x, y);
+  else if (S.phase==='pipes') pipeTap(cx, cy, x, y);
+  else if (S.phase==='connect') connectTap(cx, cy);
+  else return;
+  assignRooms(); save(); render();
+}
+function spotTap(cx, cy, x, y) {
+  const s=SPOTS.find(q=>q.t===S.sel);
+  if (s.single) {
+    const p=pinOf(s.t);
+    if (p) { p.x=x; p.y=y; toast(s.name+' moved'); }
+    else {
+      S.pins.push({ id:nid('P'), type:s.t, x, y });
+      const nextS=SPOTS.find(q=>!spotDone(q));
+      if (nextS) { S.sel=nextS.t; toast(`${s.name} ✓ — now: ${nextS.name}`); } else toast(`${s.name} ✓ — all marked, tap Next`);
+    }
+    return;
+  }
+  const hit=hitPin(cx, cy, [s.t]);
+  if (hit) { S.pins=S.pins.filter(p=>p!==hit); for (const k in S.feed) S.feed[k]=S.feed[k].filter(id=>id!==hit.id); toast(PIN[s.t].name+' removed'); }
+  else { S.pins.push({ id:nid('P'), type:s.t, x, y }); toast(PIN[s.t].name+' added'); }
+}
+function connectTap(cx, cy) {
+  const k=S.kind;
+  const pin=hitPin(cx, cy, [...FEEDABLE[k], 'HTR']);
+  if (!pin) { toast(`Tap a ${k==='cold'?'toilet, basin, shower or stopcock':'basin or shower'}`); return; }
+  if (pin.type==='HTR') { toast(k==='cold'?'The heater always gets cold water 🔒':'The hot pipe starts at the heater 🔒'); return; }
+  const f=S.feed[k];
+  if (f.includes(pin.id)) { S.feed[k]=f.filter(id=>id!==pin.id); toast(PIN[pin.type].name+' removed'); }
+  else { f.push(pin.id); toast(PIN[pin.type].name+` gets ${k} water ✓`); }
+}
+
+const snap = () => JSON.stringify({ pipes:S.pipes, active:S.active });
+function pushHist() { hist.push(snap()); if (hist.length>80) hist.shift(); }
+function newPipe(kind, start, from) {
+  const p={ id:nid('L'), kind, size:S.size[kind], mat:S.mat, pts:[start], taps:[], from };
+  S.pipes.push(p); S.active[kind]=p.id; return p;
+}
+function activePipe(kind) {
+  let p=S.pipes.find(q=>q.id===S.active[kind]);
+  if (!p) { const all=S.pipes.filter(q=>q.kind===kind); p=all[all.length-1]; if (p) S.active[kind]=p.id; }
+  return p;
+}
+function pipeTap(cx, cy, x, y) {
+  const k=S.kind;
+  if (S.branch) {
+    const t=hitPipe(x, y, k);
+    if (!t) { toast(`Tap ON the ${k==='cold'?'blue':'red'} line to start the branch`); return; }
+    pushHist(); newPipe(k, t.pt, { pipe:t.pipe }); S.branch=false;
+    toast('Branch started — now tap where this branch goes'); return;
+  }
+  const before=snap();
+  let p=activePipe(k);
+  if (!p) {
+    const o=pinOf(ORIGIN[k]);
+    if (!o) { toast(`Mark the ${k==='cold'?'meter':'heater'} first`); return; }
+    p=newPipe(k, [o.x,o.y], { pin:o.id }); p.taps.push([o.x,o.y]);
+  }
+  const pt=snapToWall(x, y, Math.min(40/cam.k, 12));
+  const last=p.pts[p.pts.length-1];
+  if (Math.hypot(pt[0]-last[0], pt[1]-last[1]) < 0.3) { const s=JSON.parse(before); S.pipes=s.pipes; S.active=s.active; return; }
+  hist.push(before);
+  if (Math.abs(last[0]-pt[0])>0.4 && Math.abs(last[1]-pt[1])>0.4)
+    p.pts.push(p.pts.length===1 && p.from && p.from.pin   // leave the meter / heater straight towards the wall tapped first
+      ? (Math.abs(pt[0]-last[0])>=Math.abs(pt[1]-last[1]) ? [pt[0], last[1]] : [last[0], pt[1]])
+      : elbow(last,pt,p.pts[p.pts.length-2]));
+  p.pts.push(pt); (p.taps=p.taps||[]).push(pt.slice());
+  alignKind(k);
+}
+function undo() {
+  if (S.branch) { S.branch=false; save(); render(); return; }
+  const s=hist.pop();
+  if (!s) { toast('Nothing to undo'); return; }
+  const o=JSON.parse(s); S.pipes=o.pipes; S.active=o.active; save(); render();
+}
+$('branchBtn').onclick = () => {
+  if (S.phase!=='pipes') return;
+  if (!drawn(S.kind)) { toast('Draw some of the line first'); return; }
+  S.branch=!S.branch; save(); render();
+};
+
+// ---------- schematic summary (read by the office page pub-schematic.html) ----------
+function jobFile() { assignRooms(); const g=finalGeo();
+  return { ...S, final:g, level:levelOf(addressLine()), schematic:schematicSummary(g), plan_svg:exportSvg({ title:false }), generated_at:new Date().toISOString() }; }
+async function markPlanDone() {
+  try { const f=jobFile(); delete f.pdfB64; delete f.ai;   // the sheet only needs plan_svg
+    await putJob(S.job.no, { address:addressLine(), state:JSON.parse(JSON.stringify(S)), plan_done:true, job_file:f }); notify('plan_done', S.job.no);
+  } catch (e) { toast('Could not save on this device: '+e.message); } }
+function lenTo(pts, q) {   // length along a polyline up to the point q on it
+  let s=0;
+  for (let i=1;i<pts.length;i++) { const a=pts[i-1], b=pts[i], L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const t=L ? ((q[0]-a[0])*(b[0]-a[0])+(q[1]-a[1])*(b[1]-a[1]))/(L*L) : 0;
+    if (t>=-0.02 && t<=1.02 && Math.hypot(a[0]+(b[0]-a[0])*t-q[0], a[1]+(b[1]-a[1])*t-q[1])<0.5) return s+Math.max(0,Math.min(1,t))*L;
+    s+=L; }
+  return s;
+}
+function schematicSummary(g) {
+  const memo={}, pipeOf=id=>g.pipes.find(p=>p.id===id);
+  const startDist=p=>{ if (memo[p.id]!=null) return memo[p.id]; memo[p.id]=0;
+    const par=p.from && p.from.pipe && pipeOf(p.from.pipe); return memo[p.id] = par ? startDist(par)+lenTo(par.pts, p.pts[0]) : 0; };
+  const linkOf=(pin,kind)=>g.links.find(l=>l.pin===pin.id && l.kind===kind);
+  const distOf=l=>{ const p=l && pipeOf(l.pipe); return p ? +(startDist(p)+lenTo(p.pts, l.q0||l.pts[0])).toFixed(1) : null; };
+  const pipeInfo=l=>{ const p=l && pipeOf(l.pipe); return p ? { size:p.size||null, mat:p.mat||S.mat } : null; };
+  const fixtures=S.pins.filter(p=>['WC','WB','SH'].includes(p.type)).map(p=>{
+    const lc=linkOf(p,'cold'), lh=linkOf(p,'hot');
+    return { id:p.id, type:p.type, room:p.room||'', cold:S.feed.cold.includes(p.id), hot:S.feed.hot.includes(p.id), cold_drawn:!!lc, hot_drawn:!!lh,
+             cold_pipe:pipeInfo(lc), hot_pipe:pipeInfo(lh), dist:distOf(lc) ?? distOf(lh) };
+  });
+  const mtr=pinOf('MTR'), gv=pinOf('GV'), htr=pinOf('HTR');
+  const main=mtr && g.pipes.find(p=>p.kind==='cold' && p.from && p.from.pin===mtr.id);
+  const hotMain=htr && g.pipes.find(p=>p.kind==='hot' && p.from && p.from.pin===htr.id);
+  const roomDist={};
+  for (const f of fixtures) if (f.room) roomDist[f.room]=Math.min(roomDist[f.room]??1e9, f.dist??1e8);
+  const rooms=Object.keys(roomDist).sort((a,b)=>roomDist[a]-roomDist[b]);
+  return {
+    rooms, fixtures,
+    meter: !!mtr,
+    main: main ? { size:main.size||null, mat:main.mat||S.mat } : null,
+    stopcock: gv ? { cold:S.feed.cold.includes(gv.id), dist:distOf(linkOf(gv,'cold')) } : null,
+    heater: htr ? { room:htr.room||'', dist:distOf(linkOf(htr,'cold')), hot_pipe:hotMain ? { size:hotMain.size||null, mat:hotMain.mat||S.mat } : null } : null,
+    materials:[...new Set(g.pipes.map(p=>p.mat||S.mat))],
+  };
+}
+
+// ---------- export ----------
+function download(blob, name) { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function exportSvg(o={}) {
+  const [W0, H0] = rotDims(), tY=H0+10, W=W0, H=o.title===false ? H0 : H0+32;
+  const t1=esc(S.job.job_type), t2=esc(addressLine());
+  const title = `<text x="${f2(W/2)}" y="${f2(tY)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="7.2" font-weight="700" text-decoration="underline">${t1}</text>`
+    + `<text x="${f2(W/2)}" y="${f2(tY+10)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="7.2" font-weight="700" text-decoration="underline">${t2}</text>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${f2(W)}pt" height="${f2(H)}pt" viewBox="0 0 ${f2(W)} ${f2(H)}">`
+    + `<rect x="0" y="0" width="${f2(W)}" height="${f2(H)}" fill="#fff"/>`
+    + `<g transform="${worldXform()}">` + planMarkup() + finalMarkup(finalGeo(), { rot:S.rot }) + `</g>` + (o.title===false ? '' : title) + `</svg>`;
+}
+function exportPng() {
+  const svg=exportSvg(), [W,H]=rotDims(), k=6, img=new Image();
+  img.onload=()=>{ const cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round((H+32)*k);
+    const ctx=cv.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height); ctx.drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(img.src); cv.toBlob(b=>download(b, `JOB-${S.job.no||'unknown'}-PUB.png`), 'image/png'); };
+  img.onerror=()=>toast('Could not make the image');
+  img.src=URL.createObjectURL(new Blob([svg], { type:'image/svg+xml' }));
+}
+
+// ---------- start ----------
+let pickedPdf=null;
+const checkStart = () => { $('startBtn').disabled = !($('jobNo').value.trim() && $('addr').value.trim() && pickedPdf); };
+$('jobNo').oninput = checkStart; $('addr').oninput = checkStart;
+$('pdfFile').onchange = async e => {
+  const f=e.target.files[0]; if (!f) return; e.target.value='';
+  $('startMsg').textContent='Reading floor plan…';
+  try {
+    const buf=new Uint8Array(await f.arrayBuffer());
+    const doc=await pdfjsLib.getDocument({ data:buf.slice() }).promise, page=await doc.getPage(1);
+    const t=(await page.getTextContent()).items.map(i=>i.str).join(' '), m=re=>(t.match(re)||[])[1]?.trim()||'';
+    const blk=m(/Block\s*:\s*(\S+)/i), unit=m(/Unit No\s*:\s*(\S+)/i), street=m(/Street Name\s*:\s*(.+?)(?:Floor Plan|HOUSING|Date|$)/i);
+    pickedPdf=buf; $('pdfLbl').textContent='📄 '+f.name+' ✓ (tap to change)';
+    if (!$('addr').value.trim() && (blk||street)) $('addr').value=`${blk} ${street}${unit?' #'+unit.replace(/^#/,''):''} SINGAPORE `.replace(/\s+/g,' ').toUpperCase();
+    $('startMsg').textContent='';
+  } catch (err) { console.error(err); pickedPdf=null; $('startMsg').innerHTML='<span class="bad">Could not read this PDF. Please use the HDB floor plan PDF.</span>'; }
+  checkStart();
+};
+$('startBtn').onclick = async () => {
+  const no=$('jobNo').value.trim(), addr=$('addr').value.trim().replace(/\s+/g,' ').toUpperCase();
+  if (!/\d{6}\s*$/.test(addr) && !confirm('The address has no 6-digit postal code at the end. Start anyway?')) return;
+  const old=await getJob(no);
+  if (old && old.state && !confirm(`Job ${no} already exists in Jobs. Start it again from the beginning? (Cancel = keep the old one)`)) { openJob(no); return; }
+  $('startMsg').textContent='Reading floor plan…';
+  try {
+    S=newState(); S.job.no=no; S.job.address=addr; S.job.postal=(addr.match(/(\d{6})\s*$/)||[])[1]||''; S.pdfB64=b64FromBuf(pickedPdf.buffer); hist=[];
+    await loadPdf(pickedPdf, true);
+    S.phase='clean'; S.sel='MTR'; refreshPlan(); assignRooms();
+    await putJob(no, { address:addr, state:JSON.parse(JSON.stringify(S)), plan_done:false, job_file:null, sch_done:false }); notify('saved', no);
+    render(); fit(); runAi();
+    toast(`Found ${S.pins.filter(p=>p.type==='WC').length} toilets and ${S.pins.filter(p=>p.type==='WB').length} basins`, 3000);
+  } catch (err) { console.error(err); $('startMsg').innerHTML='<span class="bad">Could not read this PDF. Please use the HDB floor plan PDF.</span>'; }
+};
+async function openJob(no) {
+  const rec=await getJob(no);
+  if (!rec || !rec.state) { toast(`Job ${no} has no floor plan yet`); S=newState(); S.job.no=no; $('jobNo').value=no; $('addr').value=rec?.address||''; render(); return; }
+  S=rec.state; hist=[];
+  await loadPdf(bufFromB64(S.pdfB64), false);
+  if (S.phase==='start') S.phase='clean';
+  render(); fit(); if (S.phase==='clean' && !S.ai) runAi();
+}
+
+(function init() {
+  S=newState(); render();
+  const q=new URLSearchParams(location.search).get('job');
+  if (q) openJob(q).catch(e=>{ console.error(e); toast('Could not open job '+q); });
+})();
+window.__pub = { schematicSummary, cleanPlan, get S(){return S;}, get P(){return P;}, get aiBusy(){return aiBusy;}, runAi, onTap, get walls(){return walls;}, toWorld, worldToScreen, finalGeo, exportSvg, render, fit };
+</script>
+</body>
+</html>
